@@ -251,8 +251,7 @@ function handlePost_(e) {
 
   var body =
     "<p>支援依頼を受け付けました。</p>" +
-    "<p>受付番号：<strong>" + escapeHtml_(receiptNo) + "</strong></p>" +
-    "<p>担当者と日程は、確認がとれしだいご連絡します。</p>";
+    "<p>受付番号：<strong>" + escapeHtml_(receiptNo) + "</strong></p>";
   return htmlPage_(body, "受付完了", false, true);
 }
 
