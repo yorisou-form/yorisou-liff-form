@@ -57,7 +57,7 @@ if (!Array.isArray(payload.mobility) || payload.mobility.join(",") !== "見守�
   throw new Error("mobility");
 }
 
-for (const k of ["shoppingList", "accompany", "shop", "procedurePlace", "procedureDetail", "proxyLetter", "fromPlace", "toPlace", "dischargeTime", "departureTime", "arrivalTime", "transportMethod", "facilityArrivalTime", "facilityContract", "moveProcedure"]) {
+for (const k of ["shoppingList", "accompany", "shop", "procedurePlace", "procedureDetail", "procedureAccompany", "proxyLetter", "fromPlace", "toPlace", "dischargeTime", "departureTime", "arrivalTime", "transportMethod", "facilityArrivalTime", "facilityContract", "moveProcedure"]) {
   if (payload[k] !== "") throw new Error(k + " should be empty for 受診同行");
 }
 
@@ -82,12 +82,15 @@ if (kaimonoOpen.preferredDate !== null) throw new Error("noDeadline preferredDat
 const tetsuzuki = context.buildPayloadFromParams({
   requesterName: "佐藤太郎", clientName: "山田花子", supportType: "手続き同行",
   deadline: "2026-12-10", preferredDate: "",
-  procedurePlace: "○○区役所", procedureDetail: "介護保険証の再発行", proxyLetter: "わからない",
+  procedurePlace: "○○区役所", procedureDetail: "介護保険証の再発行",
+  procedureAccompany: "あり", proxyLetter: "わからない",
   place: "ご自宅", belongings: "印鑑", paid: "無償"
 }, { receiptNo: "REQ-20261130-902", submittedAt: "2026-11-30T09:00:00+09:00" });
 if (tetsuzuki.procedurePlace !== "○○区役所" || tetsuzuki.procedureDetail !== "介護保険証の再発行") throw new Error("procedure");
+if (tetsuzuki.procedureAccompany !== "あり") throw new Error("procedureAccompany");
 if (tetsuzuki.proxyLetter !== "わからない" || tetsuzuki.place !== "ご自宅") throw new Error("proxyLetter/place");
 if (tetsuzuki.deadline !== "2026-12-10" || tetsuzuki.preferredDate !== null) throw new Error("deadline for 手続き同行");
+if (tetsuzuki.accompany !== "") throw new Error("accompany should stay empty for 手続き同行");
 
 const tenin = context.buildPayloadFromParams({
   requesterName: "佐藤太郎", clientName: "山田花子", supportType: "転院・送迎", preferredDate: "2026-12-11",

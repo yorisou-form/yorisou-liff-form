@@ -268,6 +268,7 @@
     } else if (type === "手続き同行") {
       req("procedurePlace", "手続き先", valueOf("procedurePlace"));
       req("procedureDetail", "手続き内容", valueOf("procedureDetail"));
+      if (!radio("procedureAccompany")) errors.push({ id: "procedureAccompany", message: "同行を選んでください。" });
       if (!radio("proxyLetter")) errors.push({ id: "proxyLetter", message: "委任状の有無を選んでください。" });
     } else if (type === "転院・送迎") {
       req("fromPlace", "出発元（病院）", valueOf("fromPlace"));

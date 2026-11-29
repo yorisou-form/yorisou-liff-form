@@ -85,7 +85,7 @@ Supabase を使う場合は、`service_role` キーではなく、氏名・フ�
 |---|---|
 | 受診同行 | `pickupPlace`*（お迎え先）、`pickupTime`*、`hospital`*（病院名）、`department`*（受診科）、`appointmentTime`*（予約時間、お迎え時間より後）、`dropoffPlace`（帰りの送り先） |
 | 買物支援 | `deadline`（いつまでに）または `noDeadline`、`shoppingList`*（買い物リスト、複数行）、`accompany`*（`あり`=ご本人も一緒／`なし`=買い物代行）、`shop`（買い物先）、`place`（お迎え先・訪問先）。開始時間（`startTime`）は出さない |
-| 手続き同行 | `deadline`（いつまでに）または `noDeadline`、`procedurePlace`*（手続き先）、`procedureDetail`*（手続き内容）、`proxyLetter`*（委任状：`あり`/`なし`/`わからない`）、`place`（お迎え先）、`dropoffPlace`、`belongings`（画面では「必要な書類・持ち物」）。開始時間（`startTime`）は出さない |
+| 手続き同行 | `deadline`（いつまでに）または `noDeadline`、`procedurePlace`*（手続き先）、`procedureDetail`*（手続き内容）、`procedureAccompany`*（同行：`あり`/`なし`。買物支援の `accompany` とは別項目）、`proxyLetter`*（委任状：`あり`/`なし`/`わからない`）、`place`（お迎え先）、`dropoffPlace`、`belongings`（画面では「必要な書類・持ち物」）。開始時間（`startTime`）は出さない |
 | 転院・送迎 | `fromPlace`*（出発元（病院））、`toPlace`*（到着先）、`dischargeTime`*（退院手続き時間）、`departureTime`*（出発時間、退院手続き時間以降）、`arrivalTime`*（到着時間、出発時間より後）、`transportMethod`*（`車いす対応車`/`普通車`/`介護タクシー`/`その他`） |
 | 施設入居 | `fromPlace`（出発元）、`toPlace`*（入居先施設名）、`facilityArrivalTime`*（施設到着時間）、`facilityContract`*（施設契約：`あり`/`なし`/`わからない`）、`moveProcedure`*（転居手続き：`あり`/`なし`/`わからない`） |
 | 入退院支援・その他 | `startTime`、`place`（場所）、`dropoffPlace` |

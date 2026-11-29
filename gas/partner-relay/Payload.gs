@@ -75,6 +75,7 @@ function buildPayloadFromParams(params, options) {
     shop: firstParam_(params, "shop"),
     procedurePlace: firstParam_(params, "procedurePlace"),
     procedureDetail: firstParam_(params, "procedureDetail"),
+    procedureAccompany: firstParam_(params, "procedureAccompany"),
     proxyLetter: firstParam_(params, "proxyLetter"),
     fromPlace: firstParam_(params, "fromPlace"),
     toPlace: firstParam_(params, "toPlace"),
