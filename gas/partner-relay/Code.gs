@@ -13,14 +13,15 @@ function doGet(e) {
 }
 
 /* ===== 利用者名の候補検索（action=search&q=...） =====
- * 返すのは利用者名とフリガナだけ（[{name, kana}]）。住所・生年月日・連絡先などは取得もしない。
+ * 返すのは利用者名だけ（[{name}]）。フリガナは検索の一致判定にだけ使い、応答には含めない。
+ * 住所・生年月日・連絡先などは取得もしない。
  *
  * 参照先は Script Property CLIENT_SOURCE で切り替える（フォーム側の変更は不要）。
  *   kintone（既定）… KINTONE_TOKEN（app 5 の「レコード閲覧」だけのAPIトークン、必須）
  *                     KINTONE_BASE（省略時 https://p1ko8ytee625.cybozu.com）、KINTONE_APP（省略時 5）
  *   supabase       … SUPABASE_URL（https://xxxx.supabase.co）、SUPABASE_KEY（必須）
  *                     SUPABASE_TABLE（省略時 riyousha）
- * 新しい参照先を足すときは、CLIENT_SOURCES_ に「q（正規化済み）→ [{name, kana}]」の関数を1つ追加する。
+ * 新しい参照先を足すときは、CLIENT_SOURCES_ に「q（正規化済み）→ [{name}]」の関数を1つ追加する。
  */
 var SEARCH_MIN_CHARS_ = 2;
 var SEARCH_MAX_CHARS_ = 30;
@@ -50,7 +51,7 @@ function searchResponse_(e) {
   return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
 }
 
-/** 検索の入口。参照先に関係なく [{name, kana}]（最大 SEARCH_LIMIT_ 件）を返す。 */
+/** 検索の入口。参照先に関係なく [{name}]（最大 SEARCH_LIMIT_ 件、同名は1件）を返す。 */
 function searchClients_(rawQ) {
   var q = normalizeQuery_(rawQ);
   if (q.replace(/ /g, "").length < SEARCH_MIN_CHARS_) return [];
@@ -71,12 +72,9 @@ function searchClients_(rawQ) {
   var out = [];
   for (var i = 0; i < rows.length && out.length < SEARCH_LIMIT_; i++) {
     var name = String((rows[i] && rows[i].name) || "").trim();
-    var kana = String((rows[i] && rows[i].kana) || "").trim();
-    if (!name) continue;
-    var key = name + "\n" + kana;
-    if (seen[key]) continue;
-    seen[key] = true;
-    out.push({ name: name, kana: kana });
+    if (!name || seen[name]) continue;
+    seen[name] = true;
+    out.push({ name: name });
   }
   cache.put(cacheKey, JSON.stringify(out), SEARCH_CACHE_SEC_);
   return out;
@@ -113,7 +111,7 @@ function toHiragana_(s) {
 var KINTONE_DEFAULT_BASE_ = "https://p1ko8ytee625.cybozu.com";
 var KINTONE_DEFAULT_APP_ = "5";
 var KF_NAME_ = "文字列__1行_";     // 利用者名
-var KF_KANA_ = "文字列__1行__6";   // フリガナ
+var KF_KANA_ = "文字列__1行__6";   // フリガナ（一致判定と並び順にだけ使い、取得しない）
 var KF_STATUS_ = "ラジオボタン";   // 状態（契約 / 未契約 / 解約）
 
 function kintoneQuote_(s) {
@@ -145,7 +143,6 @@ function searchClientsKintone_(q, tokens, props) {
     "?app=" + encodeURIComponent(app) +
     "&query=" + encodeURIComponent(buildKintoneQuery_(tokens)) +
     "&fields[0]=" + encodeURIComponent(KF_NAME_) +
-    "&fields[1]=" + encodeURIComponent(KF_KANA_) +
     "&totalCount=false";
   var res = UrlFetchApp.fetch(url, {
     method: "get",
@@ -155,10 +152,7 @@ function searchClientsKintone_(q, tokens, props) {
   if (res.getResponseCode() !== 200) throw new Error("kintone HTTP " + res.getResponseCode());
   var records = JSON.parse(res.getContentText()).records || [];
   return records.map(function (r) {
-    return {
-      name: (r[KF_NAME_] && r[KF_NAME_].value) || "",
-      kana: (r[KF_KANA_] && r[KF_KANA_].value) || ""
-    };
+    return { name: (r[KF_NAME_] && r[KF_NAME_].value) || "" };
   });
 }
 
@@ -193,7 +187,7 @@ function searchClientsSupabase_(q, tokens, props) {
   var table = String(props.getProperty("SUPABASE_TABLE") || SB_DEFAULT_TABLE_).trim();
 
   var url = base + "/rest/v1/" + encodeURIComponent(table) +
-    "?select=" + encodeURIComponent(SB_NAME_ + "," + SB_KANA_) +
+    "?select=" + encodeURIComponent(SB_NAME_) +
     "&and=" + encodeURIComponent(buildSupabaseFilter_(tokens)) +
     "&order=" + encodeURIComponent(SB_KANA_ + ".asc") +
     "&limit=" + (SEARCH_LIMIT_ * 2);
@@ -204,7 +198,7 @@ function searchClientsSupabase_(q, tokens, props) {
   });
   if (res.getResponseCode() !== 200) throw new Error("supabase HTTP " + res.getResponseCode());
   var rows = JSON.parse(res.getContentText()) || [];
-  return rows.map(function (r) { return { name: r[SB_NAME_] || "", kana: r[SB_KANA_] || "" }; });
+  return rows.map(function (r) { return { name: r[SB_NAME_] || "" }; });
 }
 
 function doPost(e) {

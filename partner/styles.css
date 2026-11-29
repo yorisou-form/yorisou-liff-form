@@ -281,7 +281,6 @@ textarea:focus { outline: 2px solid #147a6f; outline-offset: 0; }
 .suggest li + li { border-top: 1px solid #f1f3f4; }
 .suggest li.active,
 .suggest li:hover { background: #e8f2f0; }
-.suggest .s-kana { font-size: 12px; color: #5f6368; }
 .suggest li.s-note {
   cursor: default;
   font-size: 13px;

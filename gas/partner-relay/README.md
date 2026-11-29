@@ -31,9 +31,9 @@
 
 ## 利用者名の候補検索（`?action=search&q=...`）
 
-フォームの利用者名欄に2文字以上入れると、入力が300ms止まったところで `GAS_URL?action=search&q=田中` を `fetch` し、候補を出します。タップすると利用者名とフリガナが入ります。候補にない方は自由記入のまま送れます。検索が失敗したとき（GAS未更新・トークン未設定など）は候補が出ないだけで、入力と送信はふだんどおりできます。
+フォームの利用者名欄に2文字以上入れると、入力が300ms止まったところで `GAS_URL?action=search&q=田中` を `fetch` し、候補（氏名だけ）を出します。タップすると利用者名欄に入ります。フリガナ欄は自動入力しません。候補にない方は自由記入のまま送れます。検索が失敗したとき（GAS未更新・トークン未設定など）は候補が出ないだけで、入力と送信はふだんどおりできます。
 
-- 返す項目は **利用者名とフリガナだけ**（`{"ok":true,"results":[{"name":"…","kana":"…"}]}`）。住所・生年月日・連絡先などは参照先から取得もしません。
+- 返す項目は **利用者名だけ**（`{"ok":true,"results":[{"name":"…"}]}`）。フリガナは一致判定と並び順にだけ使い、取得・応答しません。住所・生年月日・連絡先なども取得しません。同じ氏名は1件にまとめます。
 - 2文字未満は空、最大10件。状態が「解約」の利用者は出しません（`EXCLUDED_STATUSES_`）。
 - 空白で区切ると語ごとに絞り込みます。ひらがなで入れてもフリガナ（カタカナ）に一致します。
 - 同じ語の結果は `CacheService` に5分保存します。
@@ -45,8 +45,8 @@
 
 | `CLIENT_SOURCE` | 必要なScript Property | 参照先 |
 |---|---|---|
-| `kintone`（未設定時の既定） | `KINTONE_TOKEN`（必須）、`KINTONE_BASE`（省略時 `https://p1ko8ytee625.cybozu.com`）、`KINTONE_APP`（省略時 `5`） | app 5「利用者情報」の `文字列__1行_`（利用者名）・`文字列__1行__6`（フリガナ）・`ラジオボタン`（状態） |
-| `supabase` | `SUPABASE_URL`（`https://xxxx.supabase.co`）、`SUPABASE_KEY`、`SUPABASE_TABLE`（省略時 `riyousha`） | `riyousha_mei`・`furigana`・`jotai` 列（PostgREST） |
+| `kintone`（未設定時の既定） | `KINTONE_TOKEN`（必須）、`KINTONE_BASE`（省略時 `https://p1ko8ytee625.cybozu.com`）、`KINTONE_APP`（省略時 `5`） | app 5「利用者情報」の `文字列__1行_`（利用者名、取得するのはこれだけ）。`文字列__1行__6`（フリガナ）と `ラジオボタン`（状態）は絞り込みにだけ使う |
+| `supabase` | `SUPABASE_URL`（`https://xxxx.supabase.co`）、`SUPABASE_KEY`、`SUPABASE_TABLE`（省略時 `riyousha`） | `riyousha_mei` 列だけを select。`furigana`・`jotai` は絞り込みにだけ使う（PostgREST） |
 
 切り替え手順:
 
@@ -55,7 +55,7 @@
 3. 再デプロイは不要です（プロパティは実行のたびに読みます）。キャッシュは参照先ごとに分かれています。
 4. `…/exec?action=search&q=田中` をブラウザで開き、`"ok":true` と候補が返ることを確認する。
 
-Supabase を使う場合は、`service_role` キーではなく、氏名・フリガナ・状態だけを読めるビューや専用ロールを作り、そのキーを使うことを勧めます（列名が違うときは `SB_NAME_` などの定数を変更）。ほかのサービスを足すときは、`CLIENT_SOURCES_` に「正規化済みの検索語 → `[{name, kana}]`」を返す関数を1つ追加します。
+Supabase を使う場合は、`service_role` キーではなく、氏名・フリガナ・状態だけを読めるビューや専用ロールを作り、そのキーを使うことを勧めます（列名が違うときは `SB_NAME_` などの定数を変更）。ほかのサービスを足すときは、`CLIENT_SOURCES_` に「正規化済みの検索語 → `[{name}]`」を返す関数を1つ追加します。
 
 ### kintone APIトークンの発行（初回のみ）
 
@@ -71,4 +71,4 @@ Supabase を使う場合は、`service_role` キーではなく、氏名・フ�
 3. 「デプロイ」→「デプロイを管理」→ 既存のWebアプリを編集 →「バージョン：新バージョン」→「デプロイ」。**URLを変えないため、新しいデプロイは作らない。**
 4. `…/exec?action=search&q=田中` で候補が返ることを確認してから、フォーム側（`partner/`）を main にマージする。
 
-ローカル確認: `node gas/partner-relay/test_search.js`（GASのサービスをモックして、kintone/Supabase のクエリと返す項目を確認）。
+ローカル確認: `node gas/partner-relay/test_search.js`（GASのサービスをモックして、kintone/Supabase のクエリと、応答が氏名だけであることを確認）。

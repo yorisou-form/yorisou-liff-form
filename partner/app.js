@@ -215,7 +215,7 @@
   }
 
   /* ===== 利用者名の候補検索 =====
-   * GAS の doGet(action=search) に問い合わせ、氏名とフリガナだけを受け取る。
+   * GAS の doGet(action=search) に問い合わせ、氏名だけを受け取る（フリガナ欄は自動入力しない）。
    * 失敗しても入力は自由記入でそのまま続けられる。 */
   function searchUrl() {
     var cfg = window.PARTNER_FORM_CONFIG || {};
@@ -225,7 +225,6 @@
   function setupClientSearch() {
     var input = $("clientName");
     var list = $("clientName-suggest");
-    var kanaInput = $("clientKana");
     if (!input || !list) return;
 
     var MIN_CHARS = 2;
@@ -237,7 +236,6 @@
     var composing = false;
     var lastQuery = "";
     var cache = {};
-    var kanaAutoFilled = false;
 
     function normalize(q) {
       return String(q || "").replace(/[\u3000\s]+/g, " ").trim();
@@ -270,11 +268,6 @@
       var item = items[i];
       if (!item) return;
       input.value = item.name;
-      if (kanaInput && item.kana && (!kanaInput.value || kanaAutoFilled)) {
-        kanaInput.value = item.kana;
-        kanaAutoFilled = true;
-        clearError("clientKana");
-      }
       clearError("clientName");
       lastQuery = normalize(item.name);
       close();
@@ -297,12 +290,6 @@
         n.className = "s-name";
         n.textContent = item.name;
         li.appendChild(n);
-        if (item.kana) {
-          var k = document.createElement("span");
-          k.className = "s-kana";
-          k.textContent = item.kana;
-          li.appendChild(k);
-        }
         /* mousedown の既定動作を止めて、タップ時に入力欄の blur で閉じないようにする */
         li.addEventListener("mousedown", function (ev) { ev.preventDefault(); });
         li.addEventListener("click", function () { choose(idx); });
@@ -332,7 +319,7 @@
         .then(function (data) {
           var results = (data && data.ok && Array.isArray(data.results)) ? data.results : [];
           results = results.filter(function (r) { return r && r.name; }).slice(0, 10).map(function (r) {
-            return { name: String(r.name), kana: String(r.kana || "") };
+            return { name: String(r.name) };
           });
           cache[q] = results;
           return results;
@@ -397,9 +384,6 @@
         close();
       }
     });
-    if (kanaInput) {
-      kanaInput.addEventListener("input", function () { kanaAutoFilled = false; });
-    }
 
     return { close: close };
   }
