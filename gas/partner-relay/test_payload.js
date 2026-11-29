@@ -53,6 +53,42 @@ if (!Array.isArray(payload.mobility) || payload.mobility.join(",") !== "杖歩�
   throw new Error("mobility");
 }
 
+for (const k of ["shoppingList", "accompany", "shop", "procedurePlace", "procedureDetail", "proxyLetter", "fromPlace", "toPlace", "dischargeTime", "departureTime", "arrivalTime", "transportMethod", "facilityArrivalTime", "facilityContract", "moveProcedure"]) {
+  if (payload[k] !== "") throw new Error(k + " should be empty for 受診同行");
+}
+
+const kaimono = context.buildPayloadFromParams({
+  requesterName: "佐藤太郎", clientName: "山田花子", supportType: "買物支援", noPreferredDate: "true",
+  shoppingList: "牛乳1本\n食パン1斤", accompany: "なし", shop: "○○スーパー", startTime: "9:00", paid: "有償"
+}, { receiptNo: "REQ-20261130-901", submittedAt: "2026-11-30T09:00:00+09:00" });
+if (kaimono.shoppingList !== "牛乳1本\n食パン1斤") throw new Error("shoppingList");
+if (kaimono.accompany !== "なし" || kaimono.shop !== "○○スーパー") throw new Error("accompany/shop");
+if (kaimono.startTime !== "09:00") throw new Error("startTime padding");
+if (kaimono.preferredDate !== null || kaimono.noPreferredDate !== true) throw new Error("noPreferredDate");
+
+const tetsuzuki = context.buildPayloadFromParams({
+  requesterName: "佐藤太郎", clientName: "山田花子", supportType: "手続き同行", preferredDate: "2026-12-10",
+  procedurePlace: "○○区役所", procedureDetail: "介護保険証の再発行", proxyLetter: "わからない",
+  place: "ご自宅", belongings: "印鑑", paid: "無償"
+}, { receiptNo: "REQ-20261130-902", submittedAt: "2026-11-30T09:00:00+09:00" });
+if (tetsuzuki.procedurePlace !== "○○区役所" || tetsuzuki.procedureDetail !== "介護保険証の再発行") throw new Error("procedure");
+if (tetsuzuki.proxyLetter !== "わからない" || tetsuzuki.place !== "ご自宅") throw new Error("proxyLetter/place");
+
+const tenin = context.buildPayloadFromParams({
+  requesterName: "佐藤太郎", clientName: "山田花子", supportType: "転院・送迎", preferredDate: "2026-12-11",
+  fromPlace: "○○病院", toPlace: "△△病院", dischargeTime: "9:30", departureTime: "10:00", arrivalTime: "10:45",
+  transportMethod: "介護タクシー", paid: "有償"
+}, { receiptNo: "REQ-20261130-903", submittedAt: "2026-11-30T09:00:00+09:00" });
+if (tenin.dischargeTime !== "09:30" || tenin.departureTime !== "10:00" || tenin.arrivalTime !== "10:45") throw new Error("tenin times");
+if (tenin.fromPlace !== "○○病院" || tenin.toPlace !== "△△病院" || tenin.transportMethod !== "介護タクシー") throw new Error("tenin");
+
+const nyukyo = context.buildPayloadFromParams({
+  requesterName: "佐藤太郎", clientName: "山田花子", supportType: "施設入居", preferredDate: "2026-12-11",
+  toPlace: "○○ホーム", facilityArrivalTime: "13:00", facilityContract: "あり", moveProcedure: "わからない", paid: "有償"
+}, { receiptNo: "REQ-20261130-904", submittedAt: "2026-11-30T09:00:00+09:00" });
+if (nyukyo.facilityArrivalTime !== "13:00" || nyukyo.facilityContract !== "あり" || nyukyo.moveProcedure !== "わからない") throw new Error("nyukyo");
+if (nyukyo.toPlace !== "○○ホーム" || nyukyo.fromPlace !== "") throw new Error("nyukyo places");
+
 const out = process.argv[2] || path.join(__dirname, "sample_payload.json");
 fs.writeFileSync(out, JSON.stringify(payload, null, 2) + "\n");
 process.stdout.write(JSON.stringify(payload, null, 2) + "\n");
