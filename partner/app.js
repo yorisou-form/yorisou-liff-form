@@ -51,6 +51,25 @@
     return !!(el && el.checked);
   }
 
+  function isDeadlineType(type) {
+    type = type || valueOf("supportType");
+    return type === "手続き同行" || type === "買物支援";
+  }
+
+  function updateDateFieldMode() {
+    var deadline = isDeadlineType();
+    var label = $("date-label");
+    var noLabel = $("no-date-label");
+    var hint = $("date-hint");
+    if (label) label.textContent = deadline ? "いつまでに" : "希望日";
+    if (noLabel) noLabel.textContent = deadline ? "期限なし／いつでもよい" : "希望日なし";
+    if (hint) {
+      hint.textContent = deadline
+        ? "この日までに支援をお願いします。土日・祝日は選べません。期限が特にないときは「期限なし／いつでもよい」を選んでください。"
+        : "まだ日が決まっていないときだけ「希望日なし」を選んでください。土日・祝日は選べません。";
+    }
+  }
+
   function parseMinutes(hhmm) {
     if (!hhmm) return null;
     var m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(hhmm);
@@ -64,17 +83,18 @@
     return mins >= 8 * 60 + 30 && mins <= 16 * 60;
   }
 
-  function weekdayOrHolidayMessage(iso) {
+  function weekdayOrHolidayMessage(iso, label) {
+    label = label || "希望日";
     if (!iso) return "";
     var parts = iso.split("-");
-    if (parts.length !== 3) return "希望日の形式を確認してください。";
+    if (parts.length !== 3) return label + "の形式を確認してください。";
     var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
     if (d.getFullYear() !== Number(parts[0]) || d.getMonth() + 1 !== Number(parts[1]) || d.getDate() !== Number(parts[2])) {
-      return "希望日の形式を確認してください。";
+      return label + "の形式を確認してください。";
     }
     var day = d.getDay();
-    if (day === 0 || day === 6) return "希望日は平日のみ選べます（土日は受け付けていません）。";
-    if (HOLIDAYS[iso]) return "希望日は平日のみ選べます（祝日は受け付けていません）。";
+    if (day === 0 || day === 6) return label + "は平日のみ選べます（土日は受け付けていません）。";
+    if (HOLIDAYS[iso]) return label + "は平日のみ選べます（祝日は受け付けていません）。";
     return "";
   }
 
@@ -173,6 +193,7 @@
       }
     });
     Object.keys(LABELS).forEach(function (f) { applyLabel(f, type); });
+    updateDateFieldMode();
   }
 
   function toggleNoPreferredDate() {
@@ -197,14 +218,16 @@
     req("clientName", "利用者名", valueOf("clientName"));
     req("supportType", "支援の種類", valueOf("supportType"));
 
+    /* いつまでに、は助詞が重なるので、エラー文の主語は「期限」にする */
+    var dateSubject = isDeadlineType() ? "期限" : "希望日";
     if (isNoPreferredDate()) {
       /* ok */
     } else {
       var date = valueOf("preferredDate");
       if (!date) {
-        errors.push({ id: "preferredDate", message: "希望日を入力してください。" });
+        errors.push({ id: "preferredDate", message: dateSubject + "を入力してください。" });
       } else {
-        var dateMsg = weekdayOrHolidayMessage(date);
+        var dateMsg = weekdayOrHolidayMessage(date, dateSubject);
         if (dateMsg) errors.push({ id: "preferredDate", message: dateMsg });
       }
     }
@@ -242,12 +265,11 @@
     } else if (type === "買物支援") {
       req("shoppingList", "買い物リスト", valueOf("shoppingList"));
       if (!radio("accompany")) errors.push({ id: "accompany", message: "同行の有無を選んでください。" });
-      optionalTime("startTime", "開始時間");
     } else if (type === "手続き同行") {
       req("procedurePlace", "手続き先", valueOf("procedurePlace"));
       req("procedureDetail", "手続き内容", valueOf("procedureDetail"));
+      if (!radio("procedureAccompany")) errors.push({ id: "procedureAccompany", message: "同行を選んでください。" });
       if (!radio("proxyLetter")) errors.push({ id: "proxyLetter", message: "委任状の有無を選んでください。" });
-      optionalTime("startTime", "開始時間");
     } else if (type === "転院・送迎") {
       req("fromPlace", "出発元（病院）", valueOf("fromPlace"));
       req("toPlace", "到着先", valueOf("toPlace"));
@@ -300,7 +322,35 @@
       return;
     }
     $("partner-form").action = url;
+    applyDeadlineSubmitFields();
     $("partner-form").submit();
+  }
+
+  /* 手続き同行・買物支援は希望日ではなく期限（deadline）を送り、preferredDate は空にする */
+  function applyDeadlineSubmitFields() {
+    var deadlineEl = $("deadline");
+    var noDeadlineEl = $("noDeadline");
+    var pref = $("preferredDate");
+    var noPref = $("noPreferredDate");
+    if (!deadlineEl || !noDeadlineEl || !pref) return;
+    if (isDeadlineType()) {
+      var noDate = isNoPreferredDate();
+      deadlineEl.disabled = false;
+      deadlineEl.value = noDate ? "" : String(pref.value || "").trim();
+      noDeadlineEl.disabled = false;
+      noDeadlineEl.value = noDate ? "true" : "";
+      pref.value = "";
+      if (noPref) {
+        noPref.checked = false;
+        noPref.disabled = true;
+      }
+    } else {
+      deadlineEl.value = "";
+      deadlineEl.disabled = true;
+      noDeadlineEl.value = "";
+      noDeadlineEl.disabled = true;
+      if (noPref) noPref.disabled = false;
+    }
   }
 
   /* ===== 利用者名の候補検索 =====

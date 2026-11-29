@@ -77,13 +77,15 @@ Supabase を使う場合は、`service_role` キーではなく、氏名・フ�
 
 フォームは「支援の種類」で表示する項目を切り替えます。表示していない項目は `disabled` にするので送信されず、JSONでは空文字（`""`）になります。時刻はすべて 8:30〜16:00、`HH:mm`（GAS側で0埋め）。
 
-共通: `requesterName`*・`clientName`*・`supportType`*・`preferredDate`*（または `noPreferredDate=true`）・`paid`*（有償/無償）・`mobility`（配列。同行に必要な配慮：`見守り`/`認知症`/`移乗介助`/`車椅子使用`）・`welfareVehicle`（福祉車両利用：`あり`/`なし`）・`belongings`・`paymentNotes`・`notes`（*は必須）。`visit`（面会の有無）は2026-11-30にフォームから削除し、JSONでは常に空文字。
+共通: `requesterName`*・`clientName`*・`supportType`*・日付（下記）・`paid`*（有償/無償）・`mobility`（配列。同行に必要な配慮：`見守り`/`認知症`/`移乗介助`/`車椅子使用`）・`welfareVehicle`（福祉車両利用：`あり`/`なし`）・`belongings`・`paymentNotes`・`notes`（*は必須）。`visit`（面会の有無）は2026-11-30にフォームから削除し、JSONでは常に空文字。
+
+日付: 受診同行・入退院支援・転院・送迎・施設入居・その他は `preferredDate`*（YYYY-MM-DD）または `noPreferredDate=true`（希望日なし）。手続き同行・買物支援は希望日の代わりに期限 `deadline`（YYYY-MM-DD）または `noDeadline=true`（期限なし／いつでもよい）を送り、`preferredDate` は空（null）。
 
 | supportType | 項目（*は必須） |
 |---|---|
 | 受診同行 | `pickupPlace`*（お迎え先）、`pickupTime`*、`hospital`*（病院名）、`department`*（受診科）、`appointmentTime`*（予約時間、お迎え時間より後）、`dropoffPlace`（帰りの送り先） |
-| 買物支援 | `shoppingList`*（買い物リスト、複数行）、`accompany`*（`あり`=ご本人も一緒／`なし`=買い物代行）、`shop`（買い物先）、`startTime`、`place`（お迎え先・訪問先） |
-| 手続き同行 | `procedurePlace`*（手続き先）、`procedureDetail`*（手続き内容）、`proxyLetter`*（委任状：`あり`/`なし`/`わからない`）、`startTime`、`place`（お迎え先）、`dropoffPlace`、`belongings`（画面では「必要な書類・持ち物」） |
+| 買物支援 | `deadline`（いつまでに）または `noDeadline`、`shoppingList`*（買い物リスト、複数行）、`accompany`*（`あり`=ご本人も一緒／`なし`=買い物代行）、`shop`（買い物先）、`place`（お迎え先・訪問先）。開始時間（`startTime`）は出さない |
+| 手続き同行 | `deadline`（いつまでに）または `noDeadline`、`procedurePlace`*（手続き先）、`procedureDetail`*（手続き内容）、`procedureAccompany`*（同行：`あり`/`なし`。買物支援の `accompany` とは別項目）、`proxyLetter`*（委任状：`あり`/`なし`/`わからない`）、`place`（お迎え先）、`dropoffPlace`、`belongings`（画面では「必要な書類・持ち物」）。開始時間（`startTime`）は出さない |
 | 転院・送迎 | `fromPlace`*（出発元（病院））、`toPlace`*（到着先）、`dischargeTime`*（退院手続き時間）、`departureTime`*（出発時間、退院手続き時間以降）、`arrivalTime`*（到着時間、出発時間より後）、`transportMethod`*（`車いす対応車`/`普通車`/`介護タクシー`/`その他`） |
 | 施設入居 | `fromPlace`（出発元）、`toPlace`*（入居先施設名）、`facilityArrivalTime`*（施設到着時間）、`facilityContract`*（施設契約：`あり`/`なし`/`わからない`）、`moveProcedure`*（転居手続き：`あり`/`なし`/`わからない`） |
 | 入退院支援・その他 | `startTime`、`place`（場所）、`dropoffPlace` |
