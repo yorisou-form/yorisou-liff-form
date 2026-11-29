@@ -11,7 +11,7 @@
 3. 既定の `コード.gs` を、このフォルダの `Code.gs` の内容で置き換える。
 4. 「ファイル」→「追加」→「スクリプト」で `Payload` を作り、`Payload.gs` の内容を貼る。
 5. 「プロジェクトの設定」→「スクリプトプロパティ」に、次の3つを入れる（値はチャットや画面共有に出さない）。
-   - `PARTNER_CODE` … 提携先に渡す共通のアクセスコード
+   - `PARTNER_CODE` …（任意）入れた場合だけ提携先コードを確認する。空なら確認しない（2026-11-29時点は未設定）
    - `FORWARD_URL` … ルーティン「支援依頼フォームの受信」の画面にある Webhook URL
    - `FORWARD_AUTH` … 同じ画面の Authorization header（`Authorization:` や `Bearer` が付いていても、スクリプト側で取り除きます）
 6. 「デプロイ」→「新しいデプロイ」。種類は「Webアプリ」。
@@ -25,6 +25,6 @@
 ## 動作の要点
 
 - ハニーポット欄 `website` に値がある送信は、受け付けません。
-- `accessCode` が `PARTNER_CODE` と一致しない送信は、受け付けません。ルーティンへ送るJSONには `accessCode` を含めません。
+- `PARTNER_CODE` が設定されているときだけ、`accessCode` が一致しない送信を受け付けません。ルーティンへ送るJSONには `accessCode` を含めません。
 - 受付番号は `REQ-YYYYMMDD-NNN`（日本時間、その日の通し番号）です。採番は `LockService` で重ね打ちしないようにしています。
 - 転送時のヘッダーは `Authorization: Bearer <FORWARD_AUTH>` です。

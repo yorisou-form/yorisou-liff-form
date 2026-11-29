@@ -26,8 +26,8 @@ function handlePost_(e) {
   var props = PropertiesService.getScriptProperties();
   var partnerCode = String(props.getProperty("PARTNER_CODE") || "");
   var given = firstParam_(params, "accessCode");
-  if (!partnerCode || given !== partnerCode) {
-    return htmlPage_("提携先コードが違うか、まだ設定されていません。コードをご確認のうえ、もう一度お試しください。", "送信エラー", true);
+  if (partnerCode && given !== partnerCode) {
+    return htmlPage_("提携先コードが違います。コードをご確認のうえ、もう一度お試しください。", "送信エラー", true);
   }
 
   var receiptNo = nextReceiptNo_();

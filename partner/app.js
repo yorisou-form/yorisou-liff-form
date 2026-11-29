@@ -190,7 +190,6 @@
     var paid = document.querySelector('input[name="paid"]:checked');
     if (!paid) errors.push({ id: "paid", message: "有償または無償を選んでください。" });
 
-    req("accessCode", "提携先コード", valueOf("accessCode"));
 
     errors.forEach(function (e) { setError(e.id, e.message); });
     return errors;
