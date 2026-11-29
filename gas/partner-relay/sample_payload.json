@@ -35,12 +35,13 @@
   "facilityContract": "",
   "moveProcedure": "",
   "mobility": [
-    "杖歩行",
-    "見守り"
+    "見守り",
+    "車椅子使用"
   ],
   "belongings": "保険証、お薬手帳",
   "paymentNotes": "自己支払い",
   "paid": "有償",
-  "visit": "なし",
+  "visit": "",
+  "welfareVehicle": "あり",
   "notes": "会計はご本人支払い。"
 }

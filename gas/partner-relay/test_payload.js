@@ -22,11 +22,11 @@ const params = {
   department: "整形外科",
   appointmentTime: "10:30",
   dropoffPlace: "ご自宅",
-  mobility: ["杖歩行", "見守り"],
+  mobility: ["見守り", "車椅子使用"],
   belongings: "保険証、お薬手帳",
   paymentNotes: "自己支払い",
   paid: "有償",
-  visit: "なし",
+  welfareVehicle: "あり",
   notes: "会計はご本人支払い。",
   accessCode: "SHOULD-NOT-APPEAR",
   website: "",
@@ -44,12 +44,14 @@ if (Object.prototype.hasOwnProperty.call(payload, "accessCode")) {
 if (Object.prototype.hasOwnProperty.call(payload, "website")) {
   throw new Error("website must not be in payload");
 }
+if (payload.welfareVehicle !== "あり") throw new Error("welfareVehicle");
+if (payload.visit !== "") throw new Error("visit should be empty");
 if (payload.test !== true) throw new Error("test should be true");
 if (payload.source !== "yorisou-form") throw new Error("source");
 if (payload.pickupTime !== "09:50") throw new Error("pickupTime padding: " + payload.pickupTime);
 if (payload.appointmentTime !== "10:30") throw new Error("appointmentTime");
 if (payload.preferredDate !== "2026-12-09") throw new Error("preferredDate");
-if (!Array.isArray(payload.mobility) || payload.mobility.join(",") !== "杖歩行,見守り") {
+if (!Array.isArray(payload.mobility) || payload.mobility.join(",") !== "見守り,車椅子使用") {
   throw new Error("mobility");
 }
 

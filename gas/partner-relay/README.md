@@ -77,7 +77,7 @@ Supabase を使う場合は、`service_role` キーではなく、氏名・フ�
 
 フォームは「支援の種類」で表示する項目を切り替えます。表示していない項目は `disabled` にするので送信されず、JSONでは空文字（`""`）になります。時刻はすべて 8:30〜16:00、`HH:mm`（GAS側で0埋め）。
 
-共通: `requesterName`*・`clientName`*・`supportType`*・`preferredDate`*（または `noPreferredDate=true`）・`paid`*（有償/無償）・`mobility`（配列）・`visit`・`belongings`・`paymentNotes`・`notes`（*は必須）
+共通: `requesterName`*・`clientName`*・`supportType`*・`preferredDate`*（または `noPreferredDate=true`）・`paid`*（有償/無償）・`mobility`（配列。同行に必要な配慮：`見守り`/`認知症`/`移乗介助`/`車椅子使用`）・`welfareVehicle`（福祉車両利用：`あり`/`なし`）・`belongings`・`paymentNotes`・`notes`（*は必須）。`visit`（面会の有無）は2026-11-30にフォームから削除し、JSONでは常に空文字。
 
 | supportType | 項目（*は必須） |
 |---|---|
