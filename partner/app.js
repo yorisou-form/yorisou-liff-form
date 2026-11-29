@@ -214,6 +214,196 @@
     $("partner-form").submit();
   }
 
+  /* ===== 利用者名の候補検索 =====
+   * GAS の doGet(action=search) に問い合わせ、氏名とフリガナだけを受け取る。
+   * 失敗しても入力は自由記入でそのまま続けられる。 */
+  function searchUrl() {
+    var cfg = window.PARTNER_FORM_CONFIG || {};
+    return String(cfg.SEARCH_URL || cfg.GAS_URL || "").trim();
+  }
+
+  function setupClientSearch() {
+    var input = $("clientName");
+    var list = $("clientName-suggest");
+    var kanaInput = $("clientKana");
+    if (!input || !list) return;
+
+    var MIN_CHARS = 2;
+    var DEBOUNCE_MS = 300;
+    var timer = null;
+    var seq = 0;
+    var items = [];
+    var active = -1;
+    var composing = false;
+    var lastQuery = "";
+    var cache = {};
+    var kanaAutoFilled = false;
+
+    function normalize(q) {
+      return String(q || "").replace(/[\u3000\s]+/g, " ").trim();
+    }
+
+    function close() {
+      list.hidden = true;
+      list.innerHTML = "";
+      items = [];
+      active = -1;
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+    }
+
+    function setActive(i) {
+      var lis = list.querySelectorAll("li[role=option]");
+      lis.forEach(function (li, idx) {
+        var on = idx === i;
+        li.classList.toggle("active", on);
+        li.setAttribute("aria-selected", on ? "true" : "false");
+        if (on) {
+          input.setAttribute("aria-activedescendant", li.id);
+          if (li.scrollIntoView) li.scrollIntoView({ block: "nearest" });
+        }
+      });
+      active = i;
+    }
+
+    function choose(i) {
+      var item = items[i];
+      if (!item) return;
+      input.value = item.name;
+      if (kanaInput && item.kana && (!kanaInput.value || kanaAutoFilled)) {
+        kanaInput.value = item.kana;
+        kanaAutoFilled = true;
+        clearError("clientKana");
+      }
+      clearError("clientName");
+      lastQuery = normalize(item.name);
+      close();
+    }
+
+    function render(results) {
+      list.innerHTML = "";
+      items = results || [];
+      active = -1;
+      if (!items.length) {
+        close();
+        return;
+      }
+      items.forEach(function (item, idx) {
+        var li = document.createElement("li");
+        li.id = "clientName-opt-" + idx;
+        li.setAttribute("role", "option");
+        li.setAttribute("aria-selected", "false");
+        var n = document.createElement("span");
+        n.className = "s-name";
+        n.textContent = item.name;
+        li.appendChild(n);
+        if (item.kana) {
+          var k = document.createElement("span");
+          k.className = "s-kana";
+          k.textContent = item.kana;
+          li.appendChild(k);
+        }
+        /* mousedown の既定動作を止めて、タップ時に入力欄の blur で閉じないようにする */
+        li.addEventListener("mousedown", function (ev) { ev.preventDefault(); });
+        li.addEventListener("click", function () { choose(idx); });
+        list.appendChild(li);
+      });
+      var note = document.createElement("li");
+      note.className = "s-note";
+      note.setAttribute("aria-hidden", "true");
+      note.textContent = "候補にない場合は、そのまま入力してください。";
+      note.addEventListener("mousedown", function (ev) { ev.preventDefault(); });
+      list.appendChild(note);
+      list.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+    }
+
+    function fetchResults(q) {
+      if (cache[q]) return Promise.resolve(cache[q]);
+      var base = searchUrl();
+      if (!base) return Promise.resolve([]);
+      var url = base + (base.indexOf("?") >= 0 ? "&" : "?") +
+        "action=search&q=" + encodeURIComponent(q);
+      return fetch(url, { method: "GET", redirect: "follow", credentials: "omit" })
+        .then(function (res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        })
+        .then(function (data) {
+          var results = (data && data.ok && Array.isArray(data.results)) ? data.results : [];
+          results = results.filter(function (r) { return r && r.name; }).slice(0, 10).map(function (r) {
+            return { name: String(r.name), kana: String(r.kana || "") };
+          });
+          cache[q] = results;
+          return results;
+        });
+    }
+
+    function runSearch() {
+      var q = normalize(input.value);
+      if (q.replace(/ /g, "").length < MIN_CHARS) {
+        lastQuery = q;
+        close();
+        return;
+      }
+      if (q === lastQuery && !list.hidden) return;
+      lastQuery = q;
+      var my = ++seq;
+      fetchResults(q).then(function (results) {
+        if (my !== seq || document.activeElement !== input) return;
+        /* 候補と完全一致し1件だけなら出さない（選択済みとみなす） */
+        if (results.length === 1 && results[0].name === input.value.trim()) {
+          close();
+          return;
+        }
+        render(results);
+      }).catch(function () {
+        if (my === seq) close();
+      });
+    }
+
+    function schedule() {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(runSearch, DEBOUNCE_MS);
+    }
+
+    input.addEventListener("compositionstart", function () { composing = true; });
+    input.addEventListener("compositionend", function () { composing = false; schedule(); });
+    /* IME変換中も 300ms 止まれば検索する（スマホの予測変換対策） */
+    input.addEventListener("input", schedule);
+    input.addEventListener("focus", function () {
+      if (normalize(input.value).replace(/ /g, "").length >= MIN_CHARS) {
+        lastQuery = "";
+        schedule();
+      }
+    });
+    input.addEventListener("blur", function () {
+      if (timer) clearTimeout(timer);
+      seq++;
+      setTimeout(close, 150);
+    });
+    input.addEventListener("keydown", function (ev) {
+      if (list.hidden || !items.length) return;
+      if (ev.key === "ArrowDown") {
+        ev.preventDefault();
+        setActive(active + 1 >= items.length ? 0 : active + 1);
+      } else if (ev.key === "ArrowUp") {
+        ev.preventDefault();
+        setActive(active <= 0 ? items.length - 1 : active - 1);
+      } else if (ev.key === "Enter" && !ev.isComposing && active >= 0) {
+        ev.preventDefault();
+        choose(active);
+      } else if (ev.key === "Escape") {
+        close();
+      }
+    });
+    if (kanaInput) {
+      kanaInput.addEventListener("input", function () { kanaAutoFilled = false; });
+    }
+
+    return { close: close };
+  }
+
   function start() {
     var form = $("partner-form");
     var url = gasUrl();
@@ -233,9 +423,12 @@
     toggleConditional();
     toggleNoPreferredDate();
 
+    var clientSearch = setupClientSearch();
+
     form.addEventListener("submit", onSubmit);
     $("btn-clear").addEventListener("click", function () {
       form.reset();
+      if (clientSearch) clientSearch.close();
       $("test-flag").disabled = !isTestMode();
       if (isTestMode()) $("test-flag").value = "true";
       toggleConditional();
