@@ -144,9 +144,7 @@
       if (!val) errors.push({ id: id, message: label + "を入力してください。" });
     }
 
-    req("requesterOrg", "依頼元事業所", valueOf("requesterOrg"));
     req("requesterName", "依頼者名", valueOf("requesterName"));
-    req("requesterContact", "ご連絡先", valueOf("requesterContact"));
     req("clientName", "利用者名", valueOf("clientName"));
     req("supportType", "支援の種類", valueOf("supportType"));
 
@@ -215,7 +213,7 @@
   }
 
   /* ===== 利用者名の候補検索 =====
-   * GAS の doGet(action=search) に問い合わせ、氏名だけを受け取る（フリガナ欄は自動入力しない）。
+   * GAS の doGet(action=search) に問い合わせ、氏名だけを受け取る。
    * 失敗しても入力は自由記入でそのまま続けられる。 */
   function searchUrl() {
     var cfg = window.PARTNER_FORM_CONFIG || {};

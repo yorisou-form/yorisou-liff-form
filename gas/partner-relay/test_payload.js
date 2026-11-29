@@ -12,11 +12,8 @@ vm.createContext(context);
 vm.runInContext(gs, context);
 
 const params = {
-  requesterOrg: "○○施設",
   requesterName: "佐藤太郎",
-  requesterContact: "093-000-0000",
   clientName: "山田花子",
-  clientKana: "ヤマダハナコ",
   supportType: "受診同行",
   preferredDate: "2026-12-09",
   pickupTime: "9:50",

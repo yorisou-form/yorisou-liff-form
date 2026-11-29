@@ -29,26 +29,10 @@
       <input type="text" id="website" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
       <input type="hidden" id="test-flag" name="test" value="">
 
-      <section class="card q-card" data-field="requesterOrg">
-        <label class="q" for="requesterOrg">依頼元事業所<span class="req">*</span></label>
-        <div class="input-line">
-          <input id="requesterOrg" name="requesterOrg" type="text" maxlength="120" autocomplete="organization" placeholder="例：○○訪問看護ステーション">
-        </div>
-        <p class="field-error" hidden></p>
-      </section>
-
       <section class="card q-card" data-field="requesterName">
         <label class="q" for="requesterName">依頼者名<span class="req">*</span></label>
         <div class="input-line">
           <input id="requesterName" name="requesterName" type="text" maxlength="80" autocomplete="name" placeholder="ご担当者名">
-        </div>
-        <p class="field-error" hidden></p>
-      </section>
-
-      <section class="card q-card" data-field="requesterContact">
-        <label class="q" for="requesterContact">ご連絡先（電話またはメール）<span class="req">*</span></label>
-        <div class="input-line">
-          <input id="requesterContact" name="requesterContact" type="text" maxlength="120" autocomplete="tel" placeholder="例：093-000-0000">
         </div>
         <p class="field-error" hidden></p>
       </section>
@@ -61,14 +45,6 @@
         </div>
         <ul id="clientName-suggest" class="suggest" role="listbox" aria-label="利用者名の候補" hidden></ul>
         <p id="clientName-help" class="hint">2文字以上入れると候補が出ます。候補にない方は、そのままご記入ください。</p>
-        <p class="field-error" hidden></p>
-      </section>
-
-      <section class="card q-card" data-field="clientKana">
-        <label class="q" for="clientKana">利用者フリガナ<span class="hint-inline">推奨</span></label>
-        <div class="input-line">
-          <input id="clientKana" name="clientKana" type="text" maxlength="80" autocomplete="off" placeholder="例：ヤマダハナコ">
-        </div>
         <p class="field-error" hidden></p>
       </section>
 
@@ -221,7 +197,6 @@
         <label class="q" for="notes">備考</label>
         <textarea id="notes" name="notes" rows="4" maxlength="1000" placeholder="ほかに伝えておきたいことがあればご記入ください"></textarea>
       </section>
-
 
       <p class="form-error" id="form-error" hidden></p>
 
