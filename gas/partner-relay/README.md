@@ -72,3 +72,20 @@ Supabase を使う場合は、`service_role` キーではなく、氏名・フ�
 4. `…/exec?action=search&q=田中` で候補が返ることを確認してから、フォーム側（`partner/`）を main にマージする。
 
 ローカル確認: `node gas/partner-relay/test_search.js`（GASのサービスをモックして、kintone/Supabase のクエリと、応答が氏名だけであることを確認）。
+
+## 支援の種類ごとの項目（フォーム → ルーティンへ渡すJSON）
+
+フォームは「支援の種類」で表示する項目を切り替えます。表示していない項目は `disabled` にするので送信されず、JSONでは空文字（`""`）になります。時刻はすべて 8:30〜16:00、`HH:mm`（GAS側で0埋め）。
+
+共通: `requesterName`*・`clientName`*・`supportType`*・`preferredDate`*（または `noPreferredDate=true`）・`paid`*（有償/無償）・`mobility`（配列）・`visit`・`belongings`・`paymentNotes`・`notes`（*は必須）
+
+| supportType | 項目（*は必須） |
+|---|---|
+| 受診同行 | `pickupPlace`*（お迎え先）、`pickupTime`*、`hospital`*（病院名）、`department`*（受診科）、`appointmentTime`*（予約時間、お迎え時間より後）、`dropoffPlace`（帰りの送り先） |
+| 買物支援 | `shoppingList`*（買い物リスト、複数行）、`accompany`*（`あり`=ご本人も一緒／`なし`=買い物代行）、`shop`（買い物先）、`startTime`、`place`（お迎え先・訪問先） |
+| 手続き同行 | `procedurePlace`*（手続き先）、`procedureDetail`*（手続き内容）、`proxyLetter`*（委任状：`あり`/`なし`/`わからない`）、`startTime`、`place`（お迎え先）、`dropoffPlace`、`belongings`（画面では「必要な書類・持ち物」） |
+| 転院・送迎 | `fromPlace`*（出発元（病院））、`toPlace`*（到着先）、`dischargeTime`*（退院手続き時間）、`departureTime`*（出発時間、退院手続き時間以降）、`arrivalTime`*（到着時間、出発時間より後）、`transportMethod`*（`車いす対応車`/`普通車`/`介護タクシー`/`その他`） |
+| 施設入居 | `fromPlace`（出発元）、`toPlace`*（入居先施設名）、`facilityArrivalTime`*（施設到着時間）、`facilityContract`*（施設契約：`あり`/`なし`/`わからない`）、`moveProcedure`*（転居手続き：`あり`/`なし`/`わからない`） |
+| 入退院支援・その他 | `startTime`、`place`（場所）、`dropoffPlace` |
+
+新しい項目は `Payload.gs` の `buildPayloadFromParams` に列挙してあるものだけがルーティンへ渡ります（列挙にない項目は捨てられます）。項目を増やしたら `Payload.gs` も更新し、本番の Apps Script に貼り直してください。

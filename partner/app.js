@@ -46,10 +46,6 @@
     return el ? String(el.value || "").trim() : "";
   }
 
-  function isShushin() {
-    return valueOf("supportType") === "受診同行";
-  }
-
   function isNoPreferredDate() {
     var el = $("noPreferredDate");
     return !!(el && el.checked);
@@ -119,11 +115,64 @@
     }
   }
 
+  /* 支援の種類ごとの表示ラベル（指定がなければHTMLの既定ラベル） */
+  var LABELS = {
+    place: {
+      "買物支援": ["お迎え先・訪問先", "例：ご自宅、○○施設"],
+      "手続き同行": ["お迎え先", "ご自宅の住所、施設名など"]
+    },
+    fromPlace: {
+      "転院・送迎": ["出発元（病院）", "例：○○病院 3階病棟", true],
+      "施設入居": ["出発元", "例：ご自宅、○○病院"]
+    },
+    toPlace: {
+      "転院・送迎": ["到着先", "例：△△病院", true],
+      "施設入居": ["入居先施設名", "例：○○ホーム", true]
+    },
+    belongings: { "手続き同行": ["必要な書類・持ち物", "例：印鑑、本人確認書類、委任状"] }
+  };
+  var defaultLabels = {};
+
+  function applyLabel(field, type) {
+    var input = $(field);
+    var label = document.querySelector('label[for="' + field + '"]');
+    if (!input || !label || !label.firstChild) return;
+    if (!defaultLabels[field]) {
+      defaultLabels[field] = [label.firstChild.nodeValue, input.getAttribute("placeholder") || ""];
+    }
+    var over = (LABELS[field] && LABELS[field][type]) || defaultLabels[field];
+    label.firstChild.nodeValue = over[0];
+    input.setAttribute("placeholder", over[1]);
+    if (over.length > 2 || label.querySelector(".req[data-dyn]")) {
+      var star = label.querySelector(".req[data-dyn]");
+      if (over[2] && !star) {
+        star = document.createElement("span");
+        star.className = "req";
+        star.setAttribute("data-dyn", "");
+        star.textContent = "*";
+        label.appendChild(star);
+      } else if (!over[2] && star) {
+        star.remove();
+      }
+    }
+  }
+
+  /* data-types に今の支援の種類を含む項目だけ表示。隠した項目は disabled にして送信しない */
   function toggleConditional() {
-    var shushin = isShushin();
     var type = valueOf("supportType");
-    $("fields-shushin").hidden = !type || !shushin;
-    $("fields-other").hidden = !type || shushin;
+    document.querySelectorAll("[data-types]").forEach(function (sec) {
+      var types = sec.getAttribute("data-types").split(",");
+      var show = !!type && types.indexOf(type) >= 0;
+      sec.hidden = !show;
+      sec.querySelectorAll("input, textarea, select").forEach(function (el) {
+        el.disabled = !show;
+      });
+      if (!show) {
+        var f = sec.getAttribute("data-field");
+        if (f) clearError(f);
+      }
+    });
+    Object.keys(LABELS).forEach(function (f) { applyLabel(f, type); });
   }
 
   function toggleNoPreferredDate() {
@@ -160,16 +209,28 @@
       }
     }
 
-    if (isShushin()) {
-      req("pickupPlace", "お迎え場所", valueOf("pickupPlace"));
+    function radio(name) {
+      var el = document.querySelector('input[name="' + name + '"]:checked');
+      return el ? el.value : "";
+    }
+    function optionalTime(id, label) {
+      var v = valueOf(id);
+      if (v && !inSupportWindow(v)) {
+        errors.push({ id: id, message: label + "は 8:30〜16:00 で指定してください。" });
+      }
+    }
+
+    var type = valueOf("supportType");
+    if (type === "受診同行") {
+      req("pickupPlace", "お迎え先", valueOf("pickupPlace"));
       var pickup = valueOf("pickupTime");
       if (!pickup) {
         errors.push({ id: "pickupTime", message: "お迎え時間を入力してください。" });
       } else if (!inSupportWindow(pickup)) {
         errors.push({ id: "pickupTime", message: "お迎え時間は 8:30〜16:00 で指定してください。" });
       }
-      req("hospital", "病院・施設名", valueOf("hospital"));
-      req("department", "診療科", valueOf("department"));
+      req("hospital", "病院名", valueOf("hospital"));
+      req("department", "受診科", valueOf("department"));
       var appt = valueOf("appointmentTime");
       if (!appt) {
         errors.push({ id: "appointmentTime", message: "予約時間を入力してください。" });
@@ -178,11 +239,41 @@
       } else if (pickup && inSupportWindow(pickup) && parseMinutes(appt) <= parseMinutes(pickup)) {
         errors.push({ id: "appointmentTime", message: "予約時間はお迎え時間より後にしてください。" });
       }
-    } else if (valueOf("supportType")) {
-      var start = valueOf("startTime");
-      if (start && !inSupportWindow(start)) {
-        errors.push({ id: "startTime", message: "開始時間は 8:30〜16:00 で指定してください。" });
+    } else if (type === "買物支援") {
+      req("shoppingList", "買い物リスト", valueOf("shoppingList"));
+      if (!radio("accompany")) errors.push({ id: "accompany", message: "同行の有無を選んでください。" });
+      optionalTime("startTime", "開始時間");
+    } else if (type === "手続き同行") {
+      req("procedurePlace", "手続き先", valueOf("procedurePlace"));
+      req("procedureDetail", "手続き内容", valueOf("procedureDetail"));
+      if (!radio("proxyLetter")) errors.push({ id: "proxyLetter", message: "委任状の有無を選んでください。" });
+      optionalTime("startTime", "開始時間");
+    } else if (type === "転院・送迎") {
+      req("fromPlace", "出発元（病院）", valueOf("fromPlace"));
+      req("toPlace", "到着先", valueOf("toPlace"));
+      var ok = {};
+      [["dischargeTime", "退院手続き時間"], ["departureTime", "出発時間"], ["arrivalTime", "到着時間"]].forEach(function (t) {
+        var v = valueOf(t[0]);
+        if (!v) errors.push({ id: t[0], message: t[1] + "を入力してください。" });
+        else if (!inSupportWindow(v)) errors.push({ id: t[0], message: t[1] + "は 8:30〜16:00 で指定してください。" });
+        else ok[t[0]] = parseMinutes(v);
+      });
+      if (ok.dischargeTime != null && ok.departureTime != null && ok.departureTime < ok.dischargeTime) {
+        errors.push({ id: "departureTime", message: "出発時間は退院手続き時間以降にしてください。" });
       }
+      if (ok.departureTime != null && ok.arrivalTime != null && ok.arrivalTime <= ok.departureTime) {
+        errors.push({ id: "arrivalTime", message: "到着時間は出発時間より後にしてください。" });
+      }
+      if (!radio("transportMethod")) errors.push({ id: "transportMethod", message: "送迎方法を選んでください。" });
+    } else if (type === "施設入居") {
+      req("toPlace", "入居先施設名", valueOf("toPlace"));
+      var fa = valueOf("facilityArrivalTime");
+      if (!fa) errors.push({ id: "facilityArrivalTime", message: "施設到着時間を入力してください。" });
+      else if (!inSupportWindow(fa)) errors.push({ id: "facilityArrivalTime", message: "施設到着時間は 8:30〜16:00 で指定してください。" });
+      if (!radio("facilityContract")) errors.push({ id: "facilityContract", message: "施設契約の有無を選んでください。" });
+      if (!radio("moveProcedure")) errors.push({ id: "moveProcedure", message: "転居手続きの有無を選んでください。" });
+    } else if (type) {
+      optionalTime("startTime", "開始時間");
     }
 
     var paid = document.querySelector('input[name="paid"]:checked');
