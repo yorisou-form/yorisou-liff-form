@@ -56,8 +56,11 @@
       <section class="card q-card" data-field="clientName">
         <label class="q" for="clientName">利用者名<span class="req">*</span></label>
         <div class="input-line">
-          <input id="clientName" name="clientName" type="text" maxlength="80" autocomplete="off" placeholder="支援を受けられる方のお名前">
+          <input id="clientName" name="clientName" type="text" maxlength="80" autocomplete="off" placeholder="支援を受けられる方のお名前"
+                 role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="clientName-suggest" aria-describedby="clientName-help">
         </div>
+        <ul id="clientName-suggest" class="suggest" role="listbox" aria-label="利用者名の候補" hidden></ul>
+        <p id="clientName-help" class="hint">2文字以上入れると候補が出ます。候補にない方は、そのままご記入ください。</p>
         <p class="field-error" hidden></p>
       </section>
 

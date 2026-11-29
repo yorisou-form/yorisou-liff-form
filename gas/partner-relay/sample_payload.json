@@ -1,0 +1,31 @@
+{
+  "source": "yorisou-form",
+  "test": true,
+  "receiptNo": "REQ-20261129-001",
+  "submittedAt": "2026-11-29T20:50:00+09:00",
+  "requesterOrg": "○○施設",
+  "requesterName": "佐藤太郎",
+  "requesterContact": "093-000-0000",
+  "clientName": "山田花子",
+  "clientKana": "ヤマダハナコ",
+  "supportType": "受診同行",
+  "preferredDate": "2026-12-09",
+  "noPreferredDate": false,
+  "pickupTime": "09:50",
+  "pickupPlace": "ご自宅",
+  "hospital": "○○病院",
+  "department": "整形外科",
+  "appointmentTime": "10:30",
+  "startTime": "",
+  "place": "",
+  "dropoffPlace": "ご自宅",
+  "mobility": [
+    "杖歩行",
+    "見守り"
+  ],
+  "belongings": "保険証、お薬手帳",
+  "paymentNotes": "自己支払い",
+  "paid": "有償",
+  "visit": "なし",
+  "notes": "会計はご本人支払い。"
+}
