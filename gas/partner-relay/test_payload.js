@@ -51,6 +51,8 @@ if (payload.source !== "yorisou-form") throw new Error("source");
 if (payload.pickupTime !== "09:50") throw new Error("pickupTime padding: " + payload.pickupTime);
 if (payload.appointmentTime !== "10:30") throw new Error("appointmentTime");
 if (payload.preferredDate !== "2026-12-09") throw new Error("preferredDate");
+if (payload.deadline !== null) throw new Error("deadline should be null for 受診同行");
+if (payload.noDeadline !== false) throw new Error("noDeadline should be false for 受診同行");
 if (!Array.isArray(payload.mobility) || payload.mobility.join(",") !== "見守り,車椅子使用") {
   throw new Error("mobility");
 }
@@ -60,21 +62,32 @@ for (const k of ["shoppingList", "accompany", "shop", "procedurePlace", "procedu
 }
 
 const kaimono = context.buildPayloadFromParams({
-  requesterName: "佐藤太郎", clientName: "山田花子", supportType: "買物支援", noPreferredDate: "true",
-  shoppingList: "牛乳1本\n食パン1斤", accompany: "なし", shop: "○○スーパー", startTime: "9:00", paid: "有償"
+  requesterName: "佐藤太郎", clientName: "山田花子", supportType: "買物支援",
+  deadline: "2026-12-18", preferredDate: "",
+  shoppingList: "牛乳1本\n食パン1斤", accompany: "なし", shop: "○○スーパー", paid: "有償"
 }, { receiptNo: "REQ-20261130-901", submittedAt: "2026-11-30T09:00:00+09:00" });
 if (kaimono.shoppingList !== "牛乳1本\n食パン1斤") throw new Error("shoppingList");
 if (kaimono.accompany !== "なし" || kaimono.shop !== "○○スーパー") throw new Error("accompany/shop");
-if (kaimono.startTime !== "09:00") throw new Error("startTime padding");
-if (kaimono.preferredDate !== null || kaimono.noPreferredDate !== true) throw new Error("noPreferredDate");
+if (kaimono.startTime !== "") throw new Error("startTime should be empty for 買物支援");
+if (kaimono.preferredDate !== null || kaimono.noPreferredDate !== false) throw new Error("preferredDate should be empty for 買物支援");
+if (kaimono.deadline !== "2026-12-18" || kaimono.noDeadline !== false) throw new Error("deadline for 買物支援");
+
+const kaimonoOpen = context.buildPayloadFromParams({
+  requesterName: "佐藤太郎", clientName: "山田花子", supportType: "買物支援",
+  noDeadline: "true", shoppingList: "牛乳", accompany: "あり", paid: "有償"
+}, { receiptNo: "REQ-20261130-905", submittedAt: "2026-11-30T09:00:00+09:00" });
+if (kaimonoOpen.deadline !== null || kaimonoOpen.noDeadline !== true) throw new Error("noDeadline");
+if (kaimonoOpen.preferredDate !== null) throw new Error("noDeadline preferredDate");
 
 const tetsuzuki = context.buildPayloadFromParams({
-  requesterName: "佐藤太郎", clientName: "山田花子", supportType: "手続き同行", preferredDate: "2026-12-10",
+  requesterName: "佐藤太郎", clientName: "山田花子", supportType: "手続き同行",
+  deadline: "2026-12-10", preferredDate: "",
   procedurePlace: "○○区役所", procedureDetail: "介護保険証の再発行", proxyLetter: "わからない",
   place: "ご自宅", belongings: "印鑑", paid: "無償"
 }, { receiptNo: "REQ-20261130-902", submittedAt: "2026-11-30T09:00:00+09:00" });
 if (tetsuzuki.procedurePlace !== "○○区役所" || tetsuzuki.procedureDetail !== "介護保険証の再発行") throw new Error("procedure");
 if (tetsuzuki.proxyLetter !== "わからない" || tetsuzuki.place !== "ご自宅") throw new Error("proxyLetter/place");
+if (tetsuzuki.deadline !== "2026-12-10" || tetsuzuki.preferredDate !== null) throw new Error("deadline for 手続き同行");
 
 const tenin = context.buildPayloadFromParams({
   requesterName: "佐藤太郎", clientName: "山田花子", supportType: "転院・送迎", preferredDate: "2026-12-11",

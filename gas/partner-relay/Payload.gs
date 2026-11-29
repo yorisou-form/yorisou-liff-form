@@ -43,8 +43,10 @@ function isTruthyFlag_(value) {
 function buildPayloadFromParams(params, options) {
   options = options || {};
   var noDate = isTruthyFlag_(firstParam_(params, "noPreferredDate"));
+  var noDeadline = isTruthyFlag_(firstParam_(params, "noDeadline"));
   var testFlag = options.test === true || isTruthyFlag_(firstParam_(params, "test"));
   var preferred = noDate ? null : (firstParam_(params, "preferredDate") || null);
+  var deadline = noDeadline ? null : (firstParam_(params, "deadline") || null);
   return {
     source: "yorisou-form",
     test: testFlag,
@@ -58,6 +60,8 @@ function buildPayloadFromParams(params, options) {
     supportType: firstParam_(params, "supportType"),
     preferredDate: preferred,
     noPreferredDate: noDate,
+    deadline: deadline,
+    noDeadline: noDeadline,
     pickupTime: padTime_(firstParam_(params, "pickupTime")),
     pickupPlace: firstParam_(params, "pickupPlace"),
     hospital: firstParam_(params, "hospital"),

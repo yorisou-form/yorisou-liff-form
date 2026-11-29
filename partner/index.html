@@ -28,6 +28,8 @@
     <form id="partner-form" method="POST" action="" novalidate>
       <input type="text" id="website" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
       <input type="hidden" id="test-flag" name="test" value="">
+      <input type="hidden" id="deadline" name="deadline" value="" disabled>
+      <input type="hidden" id="noDeadline" name="noDeadline" value="" disabled>
 
       <section class="card q-card" data-field="requesterName">
         <label class="q" for="requesterName">依頼者名<span class="req">*</span></label>
@@ -67,15 +69,15 @@
       </section>
 
       <section class="card q-card" data-field="preferredDate">
-        <label class="q" for="preferredDate">希望日<span class="req">*</span></label>
+        <label class="q" for="preferredDate"><span id="date-label">希望日</span><span class="req">*</span></label>
         <div class="input-line">
           <input id="preferredDate" name="preferredDate" type="date">
         </div>
         <label class="check" for="noPreferredDate">
           <input type="checkbox" id="noPreferredDate" name="noPreferredDate" value="true">
-          <span>希望日なし</span>
+          <span id="no-date-label">希望日なし</span>
         </label>
-        <p class="hint">まだ日が決まっていないときだけ「希望日なし」を選んでください。土日・祝日は選べません。</p>
+        <p class="hint" id="date-hint">まだ日が決まっていないときだけ「希望日なし」を選んでください。土日・祝日は選べません。</p>
         <p class="field-error" hidden></p>
       </section>
 
@@ -252,7 +254,7 @@
         <p class="field-error" hidden></p>
       </section>
 
-      <section class="card q-card" data-field="startTime" data-types="買物支援,手続き同行,入退院支援,その他" hidden>
+      <section class="card q-card" data-field="startTime" data-types="入退院支援,その他" hidden>
         <label class="q" for="startTime" data-label>開始時間</label>
         <div class="input-line">
           <input id="startTime" name="startTime" type="time" min="08:30" max="16:00" step="300">
