@@ -85,7 +85,8 @@ function buildPayloadFromParams(params, options) {
     belongings: firstParam_(params, "belongings"),
     paymentNotes: firstParam_(params, "paymentNotes"),
     paid: firstParam_(params, "paid"),
-    visit: firstParam_(params, "visit"),
+    visit: firstParam_(params, "visit"), // 2026-11-30 フォームから削除（互換のため空文字で残す）
+    welfareVehicle: firstParam_(params, "welfareVehicle"),
     notes: firstParam_(params, "notes")
   };
 }
