@@ -207,6 +207,25 @@
     }
   }
 
+  var REQUESTER_OTHER = "__other__";
+
+  /* 送信値は従来どおり name=requesterName。職員名か、その他の直接入力。 */
+  function syncRequesterName() {
+    var sel = $("requesterSelect");
+    var other = $("requesterOther");
+    var hidden = $("requesterName");
+    var wrap = $("requesterOtherWrap");
+    var isOther = !!(sel && sel.value === REQUESTER_OTHER);
+    if (wrap) wrap.hidden = !isOther;
+    if (other) {
+      other.disabled = !isOther;
+      if (!isOther) other.value = "";
+    }
+    if (hidden) {
+      hidden.value = isOther ? (other ? String(other.value || "").trim() : "") : (sel ? String(sel.value || "").trim() : "");
+    }
+  }
+
   function validate() {
     clearAllErrors();
     var errors = [];
@@ -214,7 +233,15 @@
       if (!val) errors.push({ id: id, message: label + "を入力してください。" });
     }
 
-    req("requesterName", "依頼者名", valueOf("requesterName"));
+    syncRequesterName();
+    var requesterSel = valueOf("requesterSelect");
+    if (!requesterSel) {
+      errors.push({ id: "requesterName", message: "依頼者を選んでください。" });
+    } else if (requesterSel === REQUESTER_OTHER) {
+      req("requesterName", "依頼者名", valueOf("requesterName"));
+    } else {
+      req("requesterName", "依頼者", valueOf("requesterName"));
+    }
     req("clientName", "利用者名", valueOf("clientName"));
     req("supportType", "支援の種類", valueOf("supportType"));
 
@@ -322,6 +349,7 @@
       return;
     }
     $("partner-form").action = url;
+    syncRequesterName();
     applyDeadlineSubmitFields();
     $("partner-form").submit();
   }
@@ -543,8 +571,17 @@
     $("preferredDate").min = todayJST();
     $("supportType").addEventListener("change", toggleConditional);
     $("noPreferredDate").addEventListener("change", toggleNoPreferredDate);
+    $("requesterSelect").addEventListener("change", function () {
+      syncRequesterName();
+      clearError("requesterName");
+    });
+    $("requesterOther").addEventListener("input", function () {
+      syncRequesterName();
+      if (valueOf("requesterOther")) clearError("requesterName");
+    });
     toggleConditional();
     toggleNoPreferredDate();
+    syncRequesterName();
 
     var clientSearch = setupClientSearch();
 
@@ -556,6 +593,7 @@
       if (isTestMode()) $("test-flag").value = "true";
       toggleConditional();
       toggleNoPreferredDate();
+      syncRequesterName();
       clearAllErrors();
     });
   }
