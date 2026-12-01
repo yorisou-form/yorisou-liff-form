@@ -32,10 +32,34 @@
       <input type="hidden" id="noDeadline" name="noDeadline" value="" disabled>
 
       <section class="card q-card" data-field="requesterName">
-        <label class="q" for="requesterName">依頼者名<span class="req">*</span></label>
+        <label class="q" for="requesterSelect">依頼者<span class="req">*</span></label>
         <div class="input-line">
-          <input id="requesterName" name="requesterName" type="text" maxlength="80" autocomplete="name" placeholder="ご担当者名">
+          <select id="requesterSelect" required>
+            <option value="" disabled selected>選択してください</option>
+            <option value="大石唯">大石唯</option>
+            <option value="今泉良恵">今泉良恵</option>
+            <option value="尾田未樹">尾田未樹</option>
+            <option value="小原優希">小原優希</option>
+            <option value="曽根美誉子">曽根美誉子</option>
+            <option value="松崎雄一">松崎雄一</option>
+            <option value="中村貞美">中村貞美</option>
+            <option value="長知子">長知子</option>
+            <option value="松本妙香">松本妙香</option>
+            <option value="本山佳美">本山佳美</option>
+            <option value="宮﨑俊輔">宮﨑俊輔</option>
+            <option value="鶴原容子">鶴原容子</option>
+            <option value="管野量平">管野量平</option>
+            <option value="東郷佑隆">東郷佑隆</option>
+            <option value="__other__">その他（直接入力）</option>
+          </select>
         </div>
+        <div id="requesterOtherWrap" hidden>
+          <div class="input-line">
+            <input id="requesterOther" type="text" maxlength="80" autocomplete="name" placeholder="ご担当者名" disabled>
+          </div>
+        </div>
+        <input type="hidden" id="requesterName" name="requesterName" value="">
+        <p class="hint">職員の方はお名前を選んでください。提携先など、一覧にない方は「その他（直接入力）」を選んでお名前を記入してください。</p>
         <p class="field-error" hidden></p>
       </section>
 

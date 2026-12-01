@@ -154,6 +154,11 @@ h1 {
 }
 .q-card:focus-within .input-line { border-bottom-color: #147a6f; }
 
+#requesterOtherWrap {
+  margin-top: 12px;
+}
+
+
 textarea {
   width: 100%;
   border: 1px solid #80868b;
