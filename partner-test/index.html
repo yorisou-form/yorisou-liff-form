@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="robots" content="noindex,nofollow">
+  <title>支援依頼フォーム｜一般社団法人よりそう</title>
+  <link rel="icon" href="../favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="../favicon.png">
+  <link rel="stylesheet" href="styles.css?v=20261204c">
+</head>
+<body>
+  <main class="form-wrap">
+    <section class="card title-card">
+      <div class="hero">
+        <div id="test-badge" class="badge" hidden>テスト送信</div>
+        <div class="org">一般社団法人よりそう</div>
+        <div class="org-sub">受診同行・外出支援のご依頼</div>
+      </div>
+      <div class="title-body">
+        <h1>支援依頼フォーム</h1>
+        <p class="note">支援の受付は平日 8:30〜16:00 です。</p>
+        <p class="req-legend"><span class="req">*</span> は必須項目です</p>
+      </div>
+    </section>
+
+    <form id="partner-form" method="POST" action="" novalidate>
+      <input type="text" id="website" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <input type="hidden" id="test-flag" name="test" value="">
+      <input type="hidden" id="partnerKey" name="partnerKey" value="" disabled>
+      <input type="hidden" id="deadline" name="deadline" value="" disabled>
+      <input type="hidden" id="noDeadline" name="noDeadline" value="" disabled>
+      <!-- 2026-12 追加：カレンダー連携用（送信直前に app.js が値を入れる） -->
+      <input type="hidden" id="businessTag" name="businessTag" value="">
+      <input type="hidden" id="eventStart" name="eventStart" value="">
+      <input type="hidden" id="estimatedEnd" name="estimatedEnd" value="">
+      <input type="hidden" id="estimatedDurationMin" name="estimatedDurationMin" value="">
+
+      <!-- ===== 依頼元 ===== -->
+      <section class="card q-card" data-field="requesterName">
+        <label class="q" for="requesterSelect">依頼者<span class="req">*</span></label>
+        <div class="input-line">
+          <select id="requesterSelect" required>
+            <option value="" disabled selected>選択してください</option>
+            <option value="大石唯">大石唯</option>
+            <option value="今泉良恵">今泉良恵</option>
+            <option value="尾田未樹">尾田未樹</option>
+            <option value="小原優希">小原優希</option>
+            <option value="曽根美誉子">曽根美誉子</option>
+            <option value="松崎雄一">松崎雄一</option>
+            <option value="中村貞美">中村貞美</option>
+            <option value="長知子">長知子</option>
+            <option value="松本妙香">松本妙香</option>
+            <option value="本山佳美">本山佳美</option>
+            <option value="宮﨑俊輔">宮﨑俊輔</option>
+            <option value="鶴原容子">鶴原容子</option>
+            <option value="管野量平">管野量平</option>
+            <option value="東郷佑隆">東郷佑隆</option>
+            <option value="濱田雅子">濱田雅子</option>
+            <option value="__other__">その他（直接入力）</option>
+          </select>
+        </div>
+        <div id="requesterOtherWrap" hidden>
+          <div class="input-line">
+            <input id="requesterOther" type="text" maxlength="80" autocomplete="name" placeholder="ご担当者名" disabled>
+          </div>
+        </div>
+        <input type="hidden" id="requesterName" name="requesterName" value="">
+        <p class="hint">職員の方はお名前を選んでください。提携先など、一覧にない方は「その他（直接入力）」を選んでお名前を記入してください。</p>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="requesterOrg" data-requester-other hidden>
+        <label class="q" for="requesterOrg">所属・事業所名<span class="req">*</span></label>
+        <div class="input-line">
+          <input id="requesterOrg" name="requesterOrg" type="text" maxlength="120" autocomplete="organization" placeholder="例：○○地域包括支援センター" disabled>
+        </div>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="requesterContact" data-requester-other hidden>
+        <label class="q" for="requesterContact">ご連絡先（電話番号）<span class="req">*</span></label>
+        <div class="input-line">
+          <input id="requesterContact" name="requesterContact" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="例：093-000-0000" disabled>
+        </div>
+        <p class="hint">日程や内容の確認でお電話することがあります。</p>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <!-- ===== 利用者 ===== -->
+      <section class="card q-card" data-field="clientName">
+        <label class="q" for="clientName">利用者名<span class="req">*</span></label>
+        <div class="input-line">
+          <input id="clientName" name="clientName" type="text" maxlength="80" autocomplete="off" placeholder="支援を受けられる方のお名前"
+                 role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="clientName-suggest" aria-describedby="clientName-help">
+        </div>
+        <ul id="clientName-suggest" class="suggest" role="listbox" aria-label="利用者名の候補" hidden></ul>
+        <input type="hidden" id="clientId" name="clientId" value="">
+        <input type="hidden" id="clientArea" name="clientArea" value="">
+        <p id="clientSelected" class="selected" hidden>✓ 登録済みの利用者として選択しました<span id="clientSelectedDetail" class="selected-detail"></span></p>
+        <p id="clientName-help" class="hint">2文字以上入れると候補が出ます。候補から選ぶと確実です。候補にない方は、そのままご記入ください。</p>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="clientKana" data-client-new>
+        <label class="q" for="clientKana">利用者のふりがな<span class="req">*</span></label>
+        <div class="input-line">
+          <input id="clientKana" name="clientKana" type="text" maxlength="80" autocomplete="off" placeholder="例：やまだ たろう">
+        </div>
+        <p class="hint">候補から選ばなかったときだけ必要です（同じお名前の方と区別するため）。</p>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="clientBirthDate" data-client-new>
+        <label class="q" for="clientBirthDate">利用者の生年月日</label>
+        <div class="input-line">
+          <input id="clientBirthDate" name="clientBirthDate" type="date" min="1900-01-01">
+        </div>
+        <p class="hint">分かる場合だけご記入ください。</p>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <!-- ===== 支援の種類・日時 ===== -->
+      <section class="card q-card" data-field="supportType">
+        <label class="q" for="supportType">支援の種類<span class="req">*</span></label>
+        <div class="input-line">
+          <select id="supportType" name="supportType" required>
+            <option value="" disabled selected>選択してください</option>
+            <option value="受診同行">受診同行</option>
+            <option value="入退院支援">入退院支援</option>
+            <option value="転院・送迎">転院・送迎</option>
+            <option value="手続き同行">手続き同行</option>
+            <option value="買物支援">買物支援</option>
+            <option value="施設入居">施設入居</option>
+            <option value="その他">その他</option>
+          </select>
+        </div>
+        <p class="hint">選んだ支援に合わせて、下に必要な項目が出ます。</p>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="otherDetail" data-types="その他" hidden>
+        <label class="q" for="otherDetail">その他の内容<span class="req">*</span></label>
+        <div class="input-line">
+          <input id="otherDetail" name="otherDetail" type="text" maxlength="40" placeholder="例：銀行での通帳記入の付き添い">
+        </div>
+        <p class="hint">40字以内で、どんな支援かを短くご記入ください。詳しいことは備考へ。</p>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="preferredDate">
+        <label class="q" for="preferredDate"><span id="date-label">希望日</span><span class="req">*</span></label>
+        <div class="input-line">
+          <input id="preferredDate" name="preferredDate" type="date">
+        </div>
+        <label class="check" for="noPreferredDate">
+          <input type="checkbox" id="noPreferredDate" name="noPreferredDate" value="true">
+          <span id="no-date-label">希望日なし</span>
+        </label>
+        <p class="hint" id="date-hint">まだ日が決まっていないときだけ「希望日なし」を選んでください。土日・祝日は選べません。</p>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="timeSlot" data-types="手続き同行,買物支援" hidden>
+        <div class="q">希望の時間帯</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="timeSlot" value="午前">午前（8:30〜12:00）</label>
+          <label class="opt"><input type="radio" name="timeSlot" value="午後">午後（13:00〜16:00）</label>
+          <label class="opt"><input type="radio" name="timeSlot" value="どちらでもよい" checked>どちらでもよい</label>
+        </div>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <!-- ===== エリア・場所（カレンダーの「場所」欄と移動時間の計算に使います） ===== -->
+      <section class="card q-card" data-field="area">
+        <label class="q" for="area">支援先のエリア<span class="req">*</span></label>
+        <div class="input-line">
+          <select id="area" name="area" required>
+            <option value="" disabled selected>選択してください</option>
+            <option value="門司区">門司区</option>
+            <option value="小倉北区">小倉北区</option>
+            <option value="小倉南区">小倉南区</option>
+            <option value="若松区">若松区</option>
+            <option value="八幡東区">八幡東区</option>
+            <option value="八幡西区">八幡西区</option>
+            <option value="戸畑区">戸畑区</option>
+            <option value="北九州市外">北九州市外</option>
+            <option value="わからない">わからない</option>
+          </select>
+        </div>
+        <p class="hint">職員が最初に向かう場所の区を選んでください。近くにいる職員を割り当てるのに使います。</p>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="serviceAddress">
+        <div class="q">職員が最初に向かう場所<span class="req">*</span></div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="serviceAddressType" value="home">利用者の自宅（登録されている住所）</label>
+          <label class="opt"><input type="radio" name="serviceAddressType" value="address">自宅以外（住所・施設名を入力）</label>
+        </div>
+        <div id="serviceAddressWrap" hidden>
+          <div class="input-line">
+            <input id="serviceAddress" name="serviceAddress" type="text" maxlength="160" autocomplete="off" placeholder="例：北九州市小倉北区浅野3-2-1／○○病院 3階病棟" disabled>
+          </div>
+          <p class="hint">番地まで分かると、移動時間を正しく計算できます。</p>
+        </div>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <!-- ===== 支援の種類ごとの項目 ===== -->
+      <section class="card q-card" data-field="pickupPlace" data-types="受診同行" hidden>
+        <label class="q" for="pickupPlace" data-label>お迎え先</label>
+        <div class="input-line">
+          <input id="pickupPlace" name="pickupPlace" type="text" maxlength="160" placeholder="ご自宅の住所、施設名など">
+        </div>
+        <p class="hint">空欄なら「職員が最初に向かう場所」と同じになります。</p>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="pickupTime" data-types="受診同行" hidden>
+        <label class="q" for="pickupTime" data-label>お迎え時間<span class="req">*</span></label>
+        <div class="input-line">
+          <input id="pickupTime" name="pickupTime" type="time" min="08:30" max="16:00" step="300">
+        </div>
+        <p class="hint">8:30〜16:00のあいだでご指定ください。</p>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="hospital" data-types="受診同行" hidden>
+        <label class="q" for="hospital" data-label>病院名<span class="req">*</span></label>
+        <div class="input-line">
+          <input id="hospital" name="hospital" type="text" maxlength="120" placeholder="例：○○病院">
+        </div>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="department" data-types="受診同行" hidden>
+        <label class="q" for="department" data-label>受診科<span class="req">*</span></label>
+        <div class="input-line">
+          <input id="department" name="department" type="text" maxlength="80" placeholder="例：整形外科">
+        </div>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="appointmentTime" data-types="受診同行" hidden>
+        <label class="q" for="appointmentTime" data-label>予約時間<span class="req">*</span></label>
+        <div class="input-line">
+          <input id="appointmentTime" name="appointmentTime" type="time" min="08:30" max="16:00" step="300">
+        </div>
+        <p class="hint">お迎え時間より後の、8:30〜16:00をご指定ください。</p>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="shoppingList" data-types="買物支援" hidden>
+        <label class="q" for="shoppingList">買い物リスト<span class="req">*</span></label>
+        <textarea id="shoppingList" name="shoppingList" rows="5" maxlength="1000" placeholder="例：牛乳1本、食パン1斤、トイレットペーパー12ロール"></textarea>
+        <p class="hint">1行に1品ずつ書くと分かりやすいです。</p>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="accompany" data-types="買物支援" hidden>
+        <div class="q">同行の有無<span class="req">*</span></div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="accompany" value="あり">あり（ご本人も一緒）</label>
+          <label class="opt"><input type="radio" name="accompany" value="なし">なし（買い物代行）</label>
+        </div>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="shop" data-types="買物支援" hidden>
+        <label class="q" for="shop" data-label>買い物先</label>
+        <div class="input-line">
+          <input id="shop" name="shop" type="text" maxlength="120" placeholder="例：○○スーパー">
+        </div>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="procedurePlace" data-types="手続き同行" hidden>
+        <label class="q" for="procedurePlace" data-label>手続き先<span class="req">*</span></label>
+        <div class="input-line">
+          <input id="procedurePlace" name="procedurePlace" type="text" maxlength="120" placeholder="例：○○区役所 保険年金課">
+        </div>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="procedureDetail" data-types="手続き同行" hidden>
+        <label class="q" for="procedureDetail">手続き内容<span class="req">*</span></label>
+        <textarea id="procedureDetail" name="procedureDetail" rows="3" maxlength="500" placeholder="例：介護保険証の再発行、転居届"></textarea>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="procedureAccompany" data-types="手続き同行" hidden>
+        <div class="q">同行<span class="req">*</span></div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="procedureAccompany" value="あり">あり</label>
+          <label class="opt"><input type="radio" name="procedureAccompany" value="なし">なし</label>
+        </div>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="proxyLetter" data-types="手続き同行" hidden>
+        <div class="q">委任状の有無<span class="req">*</span></div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="proxyLetter" value="あり">あり</label>
+          <label class="opt"><input type="radio" name="proxyLetter" value="なし">なし</label>
+          <label class="opt"><input type="radio" name="proxyLetter" value="わからない">わからない</label>
+        </div>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="fromPlace" data-types="転院・送迎,施設入居" hidden>
+        <label class="q" for="fromPlace" data-label>出発元（病院）</label>
+        <div class="input-line">
+          <input id="fromPlace" name="fromPlace" type="text" maxlength="160" placeholder="例：○○病院 3階病棟">
+        </div>
+        <p class="hint">空欄なら「職員が最初に向かう場所」と同じになります。</p>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="toPlace" data-types="転院・送迎,施設入居" hidden>
+        <label class="q" for="toPlace" data-label>到着先</label>
+        <div class="input-line">
+          <input id="toPlace" name="toPlace" type="text" maxlength="160" placeholder="例：△△病院">
+        </div>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="dischargeTime" data-types="転院・送迎" hidden>
+        <label class="q" for="dischargeTime" data-label>退院手続き時間<span class="req">*</span></label>
+        <div class="input-line">
+          <input id="dischargeTime" name="dischargeTime" type="time" min="08:30" max="16:00" step="300">
+        </div>
+        <p class="hint">8:30〜16:00のあいだでご指定ください。</p>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="departureTime" data-types="転院・送迎" hidden>
+        <label class="q" for="departureTime" data-label>出発時間<span class="req">*</span></label>
+        <div class="input-line">
+          <input id="departureTime" name="departureTime" type="time" min="08:30" max="16:00" step="300">
+        </div>
+        <p class="hint">退院手続き時間以降の、8:30〜16:00をご指定ください。</p>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="arrivalTime" data-types="転院・送迎" hidden>
+        <label class="q" for="arrivalTime" data-label>到着時間<span class="req">*</span></label>
+        <div class="input-line">
+          <input id="arrivalTime" name="arrivalTime" type="time" min="08:30" max="16:00" step="300">
+        </div>
+        <p class="hint">出発時間より後の、8:30〜16:00をご指定ください。</p>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="transportMethod" data-types="転院・送迎" hidden>
+        <div class="q">送迎方法<span class="req">*</span></div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="transportMethod" value="車いす対応車">車いす対応車</label>
+          <label class="opt"><input type="radio" name="transportMethod" value="普通車">普通車</label>
+          <label class="opt"><input type="radio" name="transportMethod" value="介護タクシー">介護タクシー</label>
+          <label class="opt"><input type="radio" name="transportMethod" value="その他">その他</label>
+        </div>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="facilityArrivalTime" data-types="施設入居" hidden>
+        <label class="q" for="facilityArrivalTime" data-label>施設到着時間<span class="req">*</span></label>
+        <div class="input-line">
+          <input id="facilityArrivalTime" name="facilityArrivalTime" type="time" min="08:30" max="16:00" step="300">
+        </div>
+        <p class="hint">8:30〜16:00のあいだでご指定ください。</p>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="facilityContract" data-types="施設入居" hidden>
+        <div class="q">施設契約の有無<span class="req">*</span></div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="facilityContract" value="あり">あり</label>
+          <label class="opt"><input type="radio" name="facilityContract" value="なし">なし</label>
+          <label class="opt"><input type="radio" name="facilityContract" value="わからない">わからない</label>
+        </div>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="moveProcedure" data-types="施設入居" hidden>
+        <div class="q">転居手続きの有無<span class="req">*</span></div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="moveProcedure" value="あり">あり</label>
+          <label class="opt"><input type="radio" name="moveProcedure" value="なし">なし</label>
+          <label class="opt"><input type="radio" name="moveProcedure" value="わからない">わからない</label>
+        </div>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="startTime" data-types="入退院支援,その他" hidden>
+        <label class="q" for="startTime" data-label>開始時間</label>
+        <div class="input-line">
+          <input id="startTime" name="startTime" type="time" min="08:30" max="16:00" step="300">
+        </div>
+        <p class="hint">分からなければ空欄のままで構いません。入れる場合は 8:30〜16:00 です。</p>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="place" data-types="買物支援,手続き同行,入退院支援,その他" hidden>
+        <label class="q" for="place" data-label>場所</label>
+        <div class="input-line">
+          <input id="place" name="place" type="text" maxlength="160" placeholder="例：ご自宅、○○病院 玄関">
+        </div>
+        <p class="hint">空欄なら「職員が最初に向かう場所」と同じになります。</p>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="dropoffPlace" data-types="受診同行,手続き同行,入退院支援,その他" hidden>
+        <label class="q" for="dropoffPlace" data-label>終了後の送り先</label>
+        <div class="input-line">
+          <input id="dropoffPlace" name="dropoffPlace" type="text" maxlength="160" placeholder="例：ご自宅、お迎え先へ戻る">
+        </div>
+        <p class="hint">空欄のときは、お迎え先へ戻るものとします。</p>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <!-- ===== 想定所要時間（空き枠の判定と移動時間の確保に使います） ===== -->
+      <section class="card q-card" data-field="estimatedDuration">
+        <label class="q" for="durationSelect">想定所要時間<span class="req">*</span></label>
+        <div class="input-line">
+          <select id="durationSelect">
+            <option value="" disabled selected>選択してください</option>
+            <option value="30">30分</option>
+            <option value="60">1時間</option>
+            <option value="90">1時間30分</option>
+            <option value="120">2時間</option>
+            <option value="150">2時間30分</option>
+            <option value="180">3時間</option>
+            <option value="240">4時間</option>
+            <option value="300">5時間</option>
+            <option value="360">6時間</option>
+            <option value="480">8時間</option>
+            <option value="unknown">わからない（担当者が判断）</option>
+          </select>
+        </div>
+        <p class="hint" id="duration-hint">お迎えから送り終わるまでの目安です。支援の種類を選ぶと目安が入ります。</p>
+        <p class="end-estimate" id="end-estimate" hidden></p>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <!-- ===== 共通 ===== -->
+      <section class="card q-card" data-field="mobility">
+        <div class="q">同行に必要な配慮</div>
+        <div class="opts">
+          <label class="opt"><input type="checkbox" name="mobility" value="見守り">見守り</label>
+          <label class="opt"><input type="checkbox" name="mobility" value="認知症">認知症</label>
+          <label class="opt"><input type="checkbox" name="mobility" value="移乗介助">移乗介助</label>
+          <label class="opt"><input type="checkbox" name="mobility" value="車椅子使用">車椅子使用</label>
+        </div>
+        <p class="hint">当てはまるものをすべて選んでください。</p>
+      </section>
+
+      <section class="card q-card" data-field="welfareVehicle">
+        <div class="q">福祉車両利用</div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="welfareVehicle" value="あり">あり</label>
+          <label class="opt"><input type="radio" name="welfareVehicle" value="なし">なし</label>
+        </div>
+      </section>
+
+      <section class="card q-card" data-field="paid">
+        <div class="q">有償／無償<span class="req">*</span></div>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="paid" value="有償">有償</label>
+          <label class="opt"><input type="radio" name="paid" value="無償">無償</label>
+        </div>
+        <p class="field-error" hidden></p>
+      </section>
+
+      <section class="card q-card" data-field="belongings">
+        <label class="q" for="belongings" data-label>持ち物</label>
+        <div class="input-line">
+          <input id="belongings" name="belongings" type="text" maxlength="200" placeholder="例：保険証、お薬手帳">
+        </div>
+      </section>
+
+      <section class="card q-card" data-field="paymentNotes">
+        <label class="q" for="paymentNotes">費用・支払い方法</label>
+        <div class="input-line">
+          <input id="paymentNotes" name="paymentNotes" type="text" maxlength="200" placeholder="例：自己支払い、施設が立替">
+        </div>
+      </section>
+
+      <section class="card q-card" data-field="handover">
+        <label class="q" for="handover">申し送り事項</label>
+        <textarea id="handover" name="handover" rows="4" maxlength="1000" placeholder="例：耳が遠いので大きめの声で。当日の連絡はご家族（長女）へ。"></textarea>
+        <p class="hint">ご本人の状態・注意点・当日の連絡先など、担当職員に必ず伝えたいことをご記入ください。</p>
+      </section>
+
+      <section class="card q-card" data-field="notes">
+        <label class="q" for="notes">備考</label>
+        <textarea id="notes" name="notes" rows="4" maxlength="1000" placeholder="ほかに伝えておきたいことがあればご記入ください"></textarea>
+      </section>
+
+      <p class="form-error" id="form-error" hidden></p>
+
+      <div class="actions">
+        <button type="submit" class="submit" id="btn-submit">送信</button>
+        <button type="button" class="clear" id="btn-clear">クリア</button>
+      </div>
+    </form>
+
+    <div class="footer">
+      <div class="org-name">一般社団法人よりそう</div>
+    </div>
+  </main>
+
+  <script src="config.js?v=20261204c"></script>
+  <script src="app.js?v=20261204c"></script>
+</body>
+</html>

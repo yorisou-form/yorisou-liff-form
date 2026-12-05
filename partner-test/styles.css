@@ -1,0 +1,340 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  background: #e8f2f0;
+  color: #202124;
+  font-family: "Noto Sans CJK JP", "Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+body { min-height: 100%; }
+
+.form-wrap {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 16px 12px 36px;
+}
+
+.card {
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.08), 0 1px 3px rgba(32, 33, 36, 0.06);
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.hero {
+  height: 108px;
+  background:
+    radial-gradient(circle at 92% 20%, rgba(255,255,255,0.22) 0 36px, transparent 37px),
+    radial-gradient(circle at 8% 120%, rgba(255,255,255,0.16) 0 70px, transparent 71px),
+    linear-gradient(135deg, #1a8f80 0%, #0e6b61 55%, #0b5850 100%);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 16px 20px 14px;
+  color: #fff;
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  right: -20px;
+  top: -30px;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.08);
+}
+.badge {
+  align-self: flex-start;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  background: rgba(255,255,255,0.2);
+  border: 1px solid rgba(255,255,255,0.35);
+  color: #fff;
+  border-radius: 999px;
+  padding: 2px 8px;
+  margin-bottom: 8px;
+  position: relative;
+  z-index: 1;
+}
+.org {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  position: relative;
+  z-index: 1;
+}
+.org-sub {
+  font-size: 11px;
+  opacity: 0.9;
+  margin-top: 2px;
+  position: relative;
+  z-index: 1;
+}
+
+.title-body { padding: 18px 20px 16px; }
+h1 {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+  color: #202124;
+  margin-bottom: 10px;
+}
+.note {
+  font-size: 13px;
+  color: #3c4043;
+  line-height: 1.65;
+  padding: 10px 12px;
+  background: #f3f8f7;
+  border-left: 3px solid #147a6f;
+  border-radius: 0 6px 6px 0;
+}
+.req-legend { margin-top: 12px; font-size: 12px; color: #5f6368; }
+.req { color: #d93025; font-weight: 700; padding-left: 2px; }
+.hint-inline {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #5f6368;
+}
+
+.q-card { padding: 18px 20px 14px; }
+.q {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+  color: #202124;
+  line-height: 1.45;
+  margin-bottom: 14px;
+}
+.hint {
+  font-size: 12px;
+  font-weight: 400;
+  color: #5f6368;
+  margin-top: 8px;
+  line-height: 1.5;
+}
+
+.input-line {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid #80868b;
+  padding: 4px 0 6px;
+  min-height: 36px;
+}
+.input-line input,
+.input-line select {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 15px;
+  color: #202124;
+  line-height: 1.45;
+  outline: none;
+  min-height: 32px;
+  -webkit-appearance: none;
+  appearance: none;
+  border-radius: 0;
+}
+.input-line select {
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path fill='%23147a6f' d='M1 1l5 5 5-5'/></svg>") no-repeat right 4px center;
+  padding-right: 22px;
+}
+.input-line input:focus,
+.input-line select:focus {
+  outline: none;
+}
+.q-card:focus-within .input-line { border-bottom-color: #147a6f; }
+
+#requesterOtherWrap {
+  margin-top: 12px;
+}
+
+
+textarea {
+  width: 100%;
+  border: 1px solid #80868b;
+  border-radius: 4px;
+  min-height: 88px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #202124;
+  background: #fff;
+  resize: vertical;
+}
+textarea:focus { outline: 2px solid #147a6f; outline-offset: 0; }
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 14px;
+  color: #202124;
+}
+.check input { width: 18px; height: 18px; accent-color: #147a6f; }
+
+.opts { display: flex; flex-direction: column; gap: 2px; }
+.opt {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 4px 0;
+  font-size: 15px;
+  color: #202124;
+  gap: 12px;
+}
+.opt input { width: 18px; height: 18px; accent-color: #147a6f; flex: 0 0 18px; }
+
+.field-error, .form-error {
+  color: #d93025;
+  font-size: 12px;
+  margin-top: 8px;
+  line-height: 1.5;
+}
+.q-card.invalid .input-line { border-bottom-color: #d93025; }
+.q-card.invalid textarea { border-color: #d93025; }
+
+.hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 4px 4px;
+  margin-top: 4px;
+}
+.submit {
+  background: #147a6f;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 10px 28px;
+  line-height: 1.2;
+  cursor: pointer;
+  min-height: 44px;
+}
+.submit:disabled { opacity: 0.6; cursor: not-allowed; }
+.clear {
+  font-size: 14px;
+  color: #147a6f;
+  font-weight: 700;
+  background: none;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 8px 4px;
+}
+
+.footer {
+  text-align: center;
+  padding: 16px 8px 8px;
+  color: #5f6368;
+  font-size: 11px;
+  line-height: 1.7;
+}
+.footer .org-name { color: #3c4043; font-weight: 700; }
+
+/* 利用者名の候補リスト */
+.suggest {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 4px 0;
+  border: 1px solid #dadce0;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(32,33,36,.12);
+  max-height: 320px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.suggest[hidden] { display: none; }
+.suggest li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 12px 14px;
+  min-height: 44px;
+  box-sizing: border-box;
+  cursor: pointer;
+  font-size: 15px;
+  color: #202124;
+  -webkit-tap-highlight-color: rgba(20,122,111,.15);
+}
+.suggest li + li { border-top: 1px solid #f1f3f4; }
+.suggest li.active,
+.suggest li:hover { background: #e8f2f0; }
+.suggest li.s-note {
+  cursor: default;
+  font-size: 13px;
+  color: #5f6368;
+  min-height: 0;
+}
+.suggest li.s-note:hover { background: transparent; }
+
+[hidden] { display: none !important; }
+
+/* ===== 2026-12 改修で追加 ===== */
+
+/* 候補から利用者を選んだときの表示 */
+.selected {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #147a6f;
+}
+
+.selected-detail:not(:empty) {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+  color: #3c4043;
+}
+
+/* 候補の補足（ふりがな／区）。登録番号は表示しない */
+.suggest li { flex-wrap: wrap; row-gap: 2px; }
+.suggest li .s-sub {
+  font-size: 12px;
+  color: #5f6368;
+}
+
+/* 想定所要時間の終了見込み */
+.end-estimate {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #0e6b61;
+  background: #f3f8f7;
+  border-left: 3px solid #147a6f;
+  border-radius: 0 6px 6px 0;
+  padding: 8px 10px;
+}
+.end-estimate.warn {
+  color: #8a4b00;
+  background: #fff6e5;
+  border-left-color: #e0a100;
+}
+
+#serviceAddressWrap { margin-top: 8px; }
