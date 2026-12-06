@@ -4,157 +4,55 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="format-detection" content="telephone=no">
+  <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#06C755">
   <title>支援依頼｜一般社団法人よりそう</title>
   <link rel="icon" href="favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="favicon.png">
-  <link rel="stylesheet" href="styles.css?v=20261114e">
+  <!-- 2026-12：旧 LIFF 版フォームの案内ページ。依頼は /partner/ に一本化。
+       元の app.js・styles.css はリポジトリに残したまま（このページは読み込まない）。
+       戻すときは、この index.html を一つ前の版に戻すだけ。 -->
+  <style>
+    :root { --green: #06C755; --green-deep: #0B6B32; --green-soft: #E8F8EE; --green-line: #C9EBD4;
+            --bg: #F3F6F4; --text: #1A1A1A; --muted: #5C665E; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif;
+      font-size: 16px; line-height: 1.7; -webkit-text-size-adjust: 100%; }
+    .header { background: var(--green); color: #fff; padding: 20px 20px 18px;
+      padding-top: calc(20px + env(safe-area-inset-top)); }
+    .header-org { margin: 0; font-size: 13px; opacity: .9; }
+    .header h1 { margin: 2px 0 0; font-size: 22px; letter-spacing: .02em; }
+    .main { max-width: 560px; margin: 0 auto; padding: 20px 16px 40px; }
+    .card { background: #fff; border-radius: 14px; padding: 22px 20px;
+      box-shadow: 0 8px 24px rgba(11, 80, 36, .08); }
+    .card h2 { margin: 0 0 10px; font-size: 19px; }
+    .card p { margin: 0 0 12px; }
+    .btn { display: block; width: 100%; margin: 18px 0 6px; padding: 15px 16px; border-radius: 12px;
+      background: var(--green); color: #fff; font-size: 17px; font-weight: 700; text-align: center;
+      text-decoration: none; }
+    .btn:active { background: #05a548; }
+    .note { margin-top: 16px; padding: 12px 14px; border-radius: 10px; background: var(--green-soft);
+      border: 1px solid var(--green-line); color: var(--green-deep); font-size: 14px; }
+    .note p { margin: 0 0 6px; }
+    .note p:last-child { margin-bottom: 0; }
+  </style>
 </head>
 <body>
-  <div class="app">
-    <header class="header">
-      <p class="header-org">一般社団法人よりそう</p>
-      <h1>支援依頼</h1>
-    </header>
-
-    <main class="main">
-      <section id="screen-loading" class="screen" aria-live="polite">
-        <div class="spinner" aria-hidden="true"></div>
-        <p>読み込み中です…</p>
-      </section>
-
-      <section id="screen-error" class="screen" hidden>
-        <div class="notice notice-error">
-          <p id="error-message">ページを開けませんでした。</p>
-        </div>
-        <button type="button" class="btn btn-secondary" id="btn-retry">再読み込み</button>
-      </section>
-
-      <section id="screen-form" class="screen" hidden>
-        <div class="notice notice-info">
-          受付は8:30〜16:00の支援が対象です。担当者と日程は、確認がとれしだいご連絡します。
-        </div>
-
-        <form id="request-form" novalidate>
-          <div class="field">
-            <label for="requester">依頼者<span class="req">必須</span></label>
-            <input id="requester" name="requester" type="text" autocomplete="name" required maxlength="80" placeholder="お名前">
-            <p class="hint">LINEの表示名を入れています。必要なら修正してください。</p>
-            <p class="field-error" hidden></p>
-          </div>
-
-          <div class="field">
-            <label for="clientName">利用者名<span class="req">必須</span></label>
-            <input id="clientName" name="clientName" type="text" autocomplete="off" required maxlength="80" placeholder="支援を受けられる方のお名前">
-            <p class="field-error" hidden></p>
-          </div>
-
-          <div class="field">
-            <label for="supportType">支援の種類<span class="req">必須</span></label>
-            <select id="supportType" name="supportType" required>
-              <option value="" disabled selected>選択してください</option>
-              <option value="受診同行">受診同行</option>
-              <option value="入退院支援">入退院支援</option>
-              <option value="転院・送迎">転院・送迎</option>
-              <option value="手続き同行">手続き同行</option>
-              <option value="買物支援">買物支援</option>
-              <option value="その他">その他</option>
-            </select>
-            <p class="field-error" hidden></p>
-          </div>
-
-          <div class="field">
-            <label for="preferredDate">希望日<span class="req">必須</span></label>
-            <input id="preferredDate" name="preferredDate" type="date">
-            <label class="check" for="noPreferredDate">
-              <input type="checkbox" id="noPreferredDate" name="noPreferredDate">
-              <span>希望日なし</span>
-            </label>
-            <p class="hint">まだ日が決まっていないときは「希望日なし」を選んでください。</p>
-            <p class="field-error" hidden></p>
-          </div>
-
-          <div id="fields-shushin" class="conditional" hidden>
-            <p class="section-title">受診同行の詳細</p>
-            <div class="field">
-              <label for="pickupPlace">お迎え先<span class="req">必須</span></label>
-              <input id="pickupPlace" name="pickupPlace" type="text" maxlength="120" placeholder="ご自宅の住所、施設名など">
-              <p class="field-error" hidden></p>
-            </div>
-            <div class="field">
-              <label for="pickupTime">お迎え時間<span class="req">必須</span></label>
-              <input id="pickupTime" name="pickupTime" type="time">
-              <p class="field-error" hidden></p>
-            </div>
-            <div class="field">
-              <label for="hospital">病院名<span class="req">必須</span></label>
-              <input id="hospital" name="hospital" type="text" maxlength="120" placeholder="例：小倉記念病院">
-              <p class="field-error" hidden></p>
-            </div>
-            <div class="field">
-              <label for="department">受診科<span class="req">必須</span></label>
-              <input id="department" name="department" type="text" maxlength="80" placeholder="例：循環器内科">
-              <p class="field-error" hidden></p>
-            </div>
-            <div class="field">
-              <label for="appointmentTime">予約時間<span class="req">必須</span></label>
-              <input id="appointmentTime" name="appointmentTime" type="time">
-              <p class="field-error" hidden></p>
-            </div>
-          </div>
-
-          <div id="fields-other" class="conditional" hidden>
-            <p class="section-title">開始時間・場所（任意）</p>
-            <div class="field">
-              <label for="startTime">開始時間</label>
-              <input id="startTime" name="startTime" type="time">
-              <p class="hint">分からなければ空欄のままで構いません。未定として送ります。</p>
-              <p class="field-error" hidden></p>
-            </div>
-            <div class="field">
-              <label for="place">場所</label>
-              <input id="place" name="place" type="text" maxlength="160" placeholder="例：〇〇病院 玄関">
-              <p class="hint">分からなければ空欄のままで構いません。未定として送ります。</p>
-              <p class="field-error" hidden></p>
-            </div>
-          </div>
-
-          <div class="field">
-            <label for="notes">支援内容・備考</label>
-            <textarea id="notes" name="notes" rows="4" maxlength="1000" placeholder="ほかに伝えておきたいことがあればご記入ください"></textarea>
-          </div>
-
-          <div class="actions">
-            <button type="submit" class="btn btn-primary" id="btn-review">内容を確認して送信</button>
-          </div>
-        </form>
-      </section>
-
-      <section id="screen-confirm" class="screen" hidden>
-        <p class="confirm-lead">次の内容でトークに送信します。間違いがないかご確認ください。</p>
-        <dl class="summary" id="confirm-summary"></dl>
-        <div class="notice notice-warn" id="confirm-out-of-line" hidden>
-          LINEのトーク以外から開いているときは、送信すると公式アカウントのトーク画面に移動します。内容を確認して送信ボタンを押してください。
-        </div>
-        <p class="send-error" id="send-error" hidden></p>
-        <div class="actions">
-          <button type="button" class="btn btn-primary" id="btn-send">送信する</button>
-          <button type="button" class="btn btn-secondary" id="btn-back">修正する</button>
-        </div>
-      </section>
-
-      <section id="screen-done" class="screen" hidden>
-        <div class="done-mark" aria-hidden="true">✓</div>
-        <h2>トークに依頼を送りました</h2>
-        <p>トーク画面に戻ると、依頼内容と受付完了のメッセージをご確認いただけます。受付番号は、返信メッセージに記載されます。</p>
-        <div class="actions">
-          <button type="button" class="btn btn-primary" id="btn-close">トークに戻る</button>
-        </div>
-      </section>
-    </main>
-  </div>
-
-  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-  <script src="app.js?v=20261114e"></script>
+  <header class="header">
+    <p class="header-org">一般社団法人よりそう</p>
+    <h1>支援依頼</h1>
+  </header>
+  <main class="main">
+    <section class="card">
+      <h2>依頼フォームが新しくなりました</h2>
+      <p>このページ（LINE の中の依頼フォーム）は、受付を終了しました。<br>支援のご依頼は、新しい「支援依頼フォーム」からお願いします。</p>
+      <a class="btn" href="partner/">新しい支援依頼フォームを開く</a>
+      <div class="note">
+        <p>よりそうから専用の URL をお知らせしている場合は、そちらから開いてください。</p>
+        <p>ご不明な点は、よりそうまでお問い合わせください。</p>
+      </div>
+    </section>
+  </main>
 </body>
 </html>
