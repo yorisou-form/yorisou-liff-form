@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>法人後見 月次定期訪問フォーム（テスト）</title>
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; background: #fff; }
+    body { display: flex; flex-direction: column; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif; }
+    #app { flex: 1 1 auto; width: 100%; border: 0; display: block; }
+    .fallback { flex: 0 0 auto; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); text-align: center; font-size: 13px; background: #f5f5f5; border-top: 1px solid #ddd; }
+    .fallback a { color: #1a5fb4; }
+  </style>
+</head>
+<body>
+  <iframe id="app" title="法人後見 月次定期訪問フォーム（テスト）" allow="camera; microphone; clipboard-write"></iframe>
+  <div class="fallback"><a id="fallback-link" href="#" target="_blank" rel="noopener">表示されない場合はこちら</a></div>
+  <script>
+    // テスト用デプロイのURL（本番に切り替える時はここだけ変更）
+    const APP_URL = "https://script.google.com/macros/s/AKfycbwx6Q6qvyjpkYQWbXwQ93rKS9Lrj_KHHQc4Xn8-QxKW0aPt2B59ok9KyBuSK9jq6Tiz/exec";
+    document.getElementById("app").src = APP_URL;
+    document.getElementById("fallback-link").href = APP_URL;
+  </script>
+</body>
+</html>
