@@ -626,6 +626,7 @@
       return;
     }
     $("partner-form").action = url;
+    if (!valueOf("submissionId")) $("submissionId").value = newSubmissionId();
     syncRequesterName();
     applyCalendarFields();
     autoFillFirstPlace();
@@ -883,10 +884,25 @@
     return { close: close };
   }
 
+  /* 二重送信の防止：画面を開くたびに1回限りの送信IDを作る。受付完了ページの再読み込みなどで
+   * 同じ送信がもう一度届いても、中継GAS は同じIDと同じ内容なら受け付け直さない */
+  function newSubmissionId() {
+    var bytes = [];
+    try {
+      var arr = new Uint8Array(16);
+      window.crypto.getRandomValues(arr);
+      bytes = Array.prototype.slice.call(arr);
+    } catch (e) {
+      for (var i = 0; i < 16; i++) bytes.push(Math.floor(Math.random() * 256));
+    }
+    return bytes.map(function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+  }
+
   function start() {
     var form = $("partner-form");
     var url = gasUrl();
     if (url) form.action = url;
+    $("submissionId").value = newSubmissionId();
 
     partnerKey = loadPartnerKey();
     applyPartnerKeyField();
@@ -942,6 +958,7 @@
     form.addEventListener("submit", onSubmit);
     $("btn-clear").addEventListener("click", function () {
       form.reset();
+      $("submissionId").value = newSubmissionId();
       if (clientSearch) clientSearch.close();
       durationTouched = false;
       $("test-flag").disabled = !isTestMode();
