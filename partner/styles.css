@@ -295,3 +295,71 @@ textarea:focus { outline: 2px solid #147a6f; outline-offset: 0; }
 .suggest li.s-note:hover { background: transparent; }
 
 [hidden] { display: none !important; }
+
+/* ===== 2026-12 改修で追加 ===== */
+
+/* 候補から利用者を選んだときの表示 */
+.selected {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #147a6f;
+}
+
+.selected-detail:not(:empty) {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+  color: #3c4043;
+}
+
+/* 候補の補足（ふりがな／区）。登録番号は表示しない */
+.suggest li { flex-wrap: wrap; row-gap: 2px; }
+.suggest li .s-sub {
+  font-size: 12px;
+  color: #5f6368;
+}
+
+/* 想定所要時間の終了見込み */
+.end-estimate {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #0e6b61;
+  background: #f3f8f7;
+  border-left: 3px solid #147a6f;
+  border-radius: 0 6px 6px 0;
+  padding: 8px 10px;
+}
+.end-estimate.warn {
+  color: #8a4b00;
+  background: #fff6e5;
+  border-left-color: #e0a100;
+}
+
+#serviceAddressWrap { margin-top: 8px; }
+
+/* ===== 2026-12-08 追加 ===== */
+
+/* 候補の先頭に出す案内（登録済みの方は必ず選ぶ） */
+.suggest li.s-guide {
+  cursor: default;
+  min-height: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #8a4b00;
+  background: #fff6e5;
+}
+.suggest li.s-guide:hover { background: #fff6e5; }
+
+/* 候補が出たのに選ばずに離れたときの注意（エラーではなく、送信もできる） */
+.client-warn {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #8a4b00;
+  background: #fff6e5;
+  border-left: 3px solid #e0a100;
+  border-radius: 0 6px 6px 0;
+  padding: 8px 10px;
+}
