@@ -8,7 +8,7 @@
   <title>支援依頼フォーム｜一般社団法人よりそう</title>
   <link rel="icon" href="../favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="../favicon.png">
-  <link rel="stylesheet" href="styles.css?v=20261204c">
+  <link rel="stylesheet" href="styles.css?v=20261208a">
 </head>
 <body>
   <main class="form-wrap">
@@ -100,7 +100,8 @@
         <input type="hidden" id="clientId" name="clientId" value="">
         <input type="hidden" id="clientArea" name="clientArea" value="">
         <p id="clientSelected" class="selected" hidden>✓ 登録済みの利用者として選択しました<span id="clientSelectedDetail" class="selected-detail"></span></p>
-        <p id="clientName-help" class="hint">2文字以上入れると候補が出ます。候補から選ぶと確実です。候補にない方は、そのままご記入ください。</p>
+        <p id="clientName-unselected" class="client-warn" role="status" hidden>候補から選ばれていません。登録済みの方なら、もう一度お名前の欄をタップして候補から選んでください。</p>
+        <p id="clientName-help" class="hint">2文字以上入れると候補が出ます。<strong>登録済みの方は、必ず候補をタップして選んでください。</strong>候補にない方（初めての方）は、そのままご記入ください。</p>
         <p class="field-error" hidden></p>
       </section>
 
@@ -151,11 +152,11 @@
       </section>
 
       <section class="card q-card" data-field="preferredDate">
-        <label class="q" for="preferredDate"><span id="date-label">希望日</span><span class="req">*</span></label>
+        <label class="q" for="preferredDate"><span id="date-label">希望日</span><span class="req" id="date-req">*</span></label>
         <div class="input-line">
           <input id="preferredDate" name="preferredDate" type="date">
         </div>
-        <label class="check" for="noPreferredDate">
+        <label class="check" for="noPreferredDate" id="noPreferredDateWrap">
           <input type="checkbox" id="noPreferredDate" name="noPreferredDate" value="true">
           <span id="no-date-label">希望日なし</span>
         </label>
@@ -163,13 +164,15 @@
         <p class="field-error" hidden></p>
       </section>
 
-      <section class="card q-card" data-field="timeSlot" data-types="手続き同行,買物支援" hidden>
-        <div class="q">希望の時間帯</div>
+      <!-- 2026-12-08：受診同行にも表示（午前受付だけの病院が多いため）。受診同行のときは「希望時間帯」・3つめは「いつでも」 -->
+      <section class="card q-card" data-field="timeSlot" data-types="手続き同行,買物支援,受診同行" hidden>
+        <div class="q" id="timeSlot-label">希望の時間帯</div>
         <div class="opts">
           <label class="opt"><input type="radio" name="timeSlot" value="午前">午前（8:30〜12:00）</label>
           <label class="opt"><input type="radio" name="timeSlot" value="午後">午後（13:00〜16:00）</label>
-          <label class="opt"><input type="radio" name="timeSlot" value="どちらでもよい" checked>どちらでもよい</label>
+          <label class="opt"><input type="radio" name="timeSlot" id="timeSlotAny" value="どちらでもよい" checked><span id="timeSlotAny-label">どちらでもよい</span></label>
         </div>
+        <p class="hint" id="timeSlot-hint" hidden></p>
         <p class="field-error" hidden></p>
       </section>
 
@@ -220,11 +223,11 @@
       </section>
 
       <section class="card q-card" data-field="pickupTime" data-types="受診同行" hidden>
-        <label class="q" for="pickupTime" data-label>お迎え時間<span class="req">*</span></label>
+        <label class="q" for="pickupTime" data-label>お迎え時間</label>
         <div class="input-line">
           <input id="pickupTime" name="pickupTime" type="time" min="08:30" max="16:00" step="300">
         </div>
-        <p class="hint">8:30〜16:00のあいだでご指定ください。</p>
+        <p class="hint">決まっていれば 8:30〜16:00 でご指定ください。未定なら空欄のままで構いません（希望時間帯で空きを探します）。</p>
         <p class="field-error" hidden></p>
       </section>
 
@@ -245,11 +248,11 @@
       </section>
 
       <section class="card q-card" data-field="appointmentTime" data-types="受診同行" hidden>
-        <label class="q" for="appointmentTime" data-label>予約時間<span class="req">*</span></label>
+        <label class="q" for="appointmentTime" data-label>予約時間</label>
         <div class="input-line">
           <input id="appointmentTime" name="appointmentTime" type="time" min="08:30" max="16:00" step="300">
         </div>
-        <p class="hint">お迎え時間より後の、8:30〜16:00をご指定ください。</p>
+        <p class="hint">予約がなければ空欄のままで構いません。入れる場合は、お迎え時間より後の 8:30〜16:00 です。</p>
         <p class="field-error" hidden></p>
       </section>
 
@@ -512,7 +515,7 @@
     </div>
   </main>
 
-  <script src="config.js?v=20261204c"></script>
-  <script src="app.js?v=20261206a"></script>
+  <script src="config.js?v=20261208a"></script>
+  <script src="app.js?v=20261208a"></script>
 </body>
 </html>

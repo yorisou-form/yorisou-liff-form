@@ -11,6 +11,12 @@
  *  - 祝日表に 2027-03-22（振替休日）を追加
  *  - 提携先キー：URL の ?k= を端末に保存してアドレスバーから消し、候補検索（k）と送信（partnerKey）に付ける
  *  - 候補を選んだら、その方の住民票住所（区）を clientArea で送る（カレンダーのタイトル（区）に使う）
+ *
+ * 2026-12-08 改修（本番稼働で出た現場の要望）
+ *  - 受診同行：希望日・お迎え時間・予約時間を任意に（外来受診で日時が決まっていなくても送れる）。
+ *    希望日が空欄なら noPreferredDate=true で送る（Bot が最短の空き枠へ【仮】で登録する）
+ *  - 受診同行にも 希望時間帯（午前／午後／いつでも）を出す（timeSlot。午前受付だけの病院が多いため）
+ *  - 利用者名の候補の先頭に「登録済みの方は必ずタップして選ぶ」案内。候補が出たのに選ばずに離れたら注意を出す
  */
 (function () {
   "use strict";
@@ -115,17 +121,56 @@
     return type === "手続き同行" || type === "買物支援";
   }
 
+  /* 希望日を空欄のまま送れる種類（2026-12-08：受診同行。外来受診で日が決まっていないことがあるため） */
+  function isDateOptionalType(type) {
+    type = type || valueOf("supportType");
+    return type === "受診同行";
+  }
+
   function updateDateFieldMode() {
     var deadline = isDeadlineType();
+    var optional = isDateOptionalType();
     var label = $("date-label");
     var noLabel = $("no-date-label");
     var hint = $("date-hint");
+    var star = $("date-req");
+    var noWrap = $("noPreferredDateWrap");
     if (label) label.textContent = deadline ? "いつまでに" : "希望日";
     if (noLabel) noLabel.textContent = deadline ? "期限なし／いつでもよい" : "希望日なし";
+    if (star) star.hidden = optional;
+    /* 受診同行は空欄＝日程未定なので「希望日なし」のチェックは出さない（送信時に空欄なら付ける） */
+    if (noWrap) noWrap.hidden = optional;
+    var noPref = $("noPreferredDate");
+    /* 受診同行では画面に出さないので外す。送信時に自動で付けた分（data-auto）も、ほかの種類に変えたら外す */
+    if (noPref && noPref.checked && (optional || noPref.getAttribute("data-auto") === "1")) {
+      noPref.checked = false;
+      toggleNoPreferredDate();
+    }
+    if (noPref) noPref.removeAttribute("data-auto");
     if (hint) {
       hint.textContent = deadline
         ? "この日までに支援をお願いします。土日・祝日は選べません。期限が特にないときは「期限なし／いつでもよい」を選んでください。"
-        : "まだ日が決まっていないときだけ「希望日なし」を選んでください。土日・祝日は選べません。";
+        : optional
+          ? "受診日が決まっていなければ空欄のままで構いません（担当が空いている最短の日で仮の予定を入れ、ご連絡します）。土日・祝日は選べません。"
+          : "まだ日が決まっていないときだけ「希望日なし」を選んでください。土日・祝日は選べません。";
+    }
+  }
+
+  /* 希望の時間帯：受診同行は「希望時間帯」・3つめは「いつでも」。手続き同行・買物支援は従来どおり「どちらでもよい」 */
+  function updateTimeSlotMode() {
+    var medical = valueOf("supportType") === "受診同行";
+    var label = $("timeSlot-label");
+    var any = $("timeSlotAny");
+    var anyLabel = $("timeSlotAny-label");
+    var hint = $("timeSlot-hint");
+    if (label) label.textContent = medical ? "希望時間帯" : "希望の時間帯";
+    if (any) any.value = medical ? "いつでも" : "どちらでもよい";
+    if (anyLabel) anyLabel.textContent = medical ? "いつでも" : "どちらでもよい";
+    if (hint) {
+      hint.hidden = !medical;
+      hint.textContent = medical
+        ? "午前受付だけの病院なら「午前」を選んでください。お迎え時間が決まっていないとき、この時間帯で担当の空きを探します。"
+        : "";
     }
   }
 
@@ -285,6 +330,7 @@
     });
     Object.keys(LABELS).forEach(function (f) { applyLabel(f, type); });
     updateDateFieldMode();
+    updateTimeSlotMode();
     applyDefaultDuration(type);
     updateEndEstimate();
   }
@@ -344,6 +390,7 @@
     if (areaHidden) areaHidden.value = selectedClient.id && item.area ? String(item.area) : "";
     var badge = $("clientSelected");
     if (badge) badge.hidden = !selectedClient.id;
+    if (selectedClient.id) showUnselectedWarning(false);
     /* 選んだ方の ふりがな／区 を表示して取り違えに気づけるようにする（登録番号は出さない） */
     var detail = $("clientSelectedDetail");
     if (detail) detail.textContent = selectedClient.id ? clientSubText(item) : "";
@@ -353,6 +400,12 @@
         sec.querySelectorAll("input").forEach(function (el) { el.value = ""; });
       }
     });
+  }
+
+  /* 候補が出たのに選ばずに離れたときの注意（送信は止めない。初めての方はそのまま送れる） */
+  function showUnselectedWarning(show) {
+    var el = $("clientName-unselected");
+    if (el) el.hidden = !show;
   }
 
   /* 候補の補足表示「ふりがな／区」。どちらも無ければ空 */
@@ -522,7 +575,7 @@
     if (!isNoPreferredDate()) {
       var date = valueOf("preferredDate");
       if (!date) {
-        errors.push({ id: "preferredDate", message: dateSubject + "を入力してください。" });
+        if (!isDateOptionalType()) errors.push({ id: "preferredDate", message: dateSubject + "を入力してください。" });
       } else {
         var dateMsg = weekdayOrHolidayMessage(date, dateSubject);
         if (dateMsg) errors.push({ id: "preferredDate", message: dateMsg });
@@ -546,18 +599,17 @@
 
     var type = valueOf("supportType");
     if (type === "受診同行") {
-      /* お迎え先は空欄なら「職員が最初に向かう場所」で補完する */
+      /* お迎え先は空欄なら「職員が最初に向かう場所」で補完する。
+       * 2026-12-08：お迎え時間・予約時間は任意（入れたときだけ 8:30〜16:00 と前後を確かめる） */
       var pickup = valueOf("pickupTime");
-      if (!pickup) {
-        errors.push({ id: "pickupTime", message: "お迎え時間を入力してください。" });
-      } else if (!inSupportWindow(pickup)) {
+      if (pickup && !inSupportWindow(pickup)) {
         errors.push({ id: "pickupTime", message: "お迎え時間は 8:30〜16:00 で指定してください。" });
       }
       req("hospital", "病院名", valueOf("hospital"));
       req("department", "受診科", valueOf("department"));
       var appt = valueOf("appointmentTime");
       if (!appt) {
-        errors.push({ id: "appointmentTime", message: "予約時間を入力してください。" });
+        /* 予約時間なし（任意） */
       } else if (!inSupportWindow(appt)) {
         errors.push({ id: "appointmentTime", message: "予約時間は 8:30〜16:00 で指定してください。" });
       } else if (pickup && inSupportWindow(pickup) && parseMinutes(appt) <= parseMinutes(pickup)) {
@@ -631,7 +683,17 @@
     applyCalendarFields();
     autoFillFirstPlace();
     applyDeadlineSubmitFields();
+    applyUndatedSubmitFields();
     $("partner-form").submit();
+  }
+
+  /* 受診同行で希望日が空欄なら「希望日なし」として送る（業務管理GAS・Bot は日程未定として最短の空き枠を探す） */
+  function applyUndatedSubmitFields() {
+    var noPref = $("noPreferredDate");
+    if (!noPref || !isDateOptionalType()) return;
+    noPref.disabled = false;
+    noPref.checked = !valueOf("preferredDate");
+    if (noPref.checked) noPref.setAttribute("data-auto", "1");
   }
 
   /* 手続き同行・買物支援は希望日ではなく期限（deadline）を送り、preferredDate は空にする */
@@ -672,7 +734,21 @@
       if (deadlineEl.value) pref.value = deadlineEl.value;
       if (noDeadlineEl && noDeadlineEl.value === "true" && noPref) noPref.checked = true;
     }
+    /* 受診同行で送信時に付けた「希望日なし」は外す（チェックは画面に出していないので、日付を入れ直せるように） */
+    if (noPref && (isDateOptionalType() || noPref.getAttribute("data-auto") === "1")) noPref.checked = false;
+    if (noPref) noPref.removeAttribute("data-auto");
     toggleNoPreferredDate();
+  }
+
+  /* bfcache を使わない「戻る」：ブラウザが一部の入力（支援の種類・チェックなど）だけを戻すことがあるので、
+   * 表示（種類ごとの項目・依頼者・最初に向かう場所）を入力に合わせ直す（2026-12-08） */
+  function resyncAfterRestore() {
+    toggleConditional();
+    var noPref = $("noPreferredDate");
+    if (isDateOptionalType() && noPref) noPref.checked = false;
+    toggleNoPreferredDate();
+    syncRequesterName();
+    syncServiceAddress();
   }
 
   /* ===== 利用者名の候補検索 =====
@@ -697,6 +773,7 @@
     var active = -1;
     var lastQuery = "";
     var cache = {};
+    var shownWithItems = false; // 今の入力で候補（1件以上）を出したか
 
     function close() {
       list.hidden = true;
@@ -759,6 +836,15 @@
         if (notice && NOTICE_TEXT[notice]) renderNotice(NOTICE_TEXT[notice]);
         return;
       }
+      /* 先頭の案内：選ばずに送ると「未登録」扱いになるため（2026-12-08） */
+      var guide = document.createElement("li");
+      guide.className = "s-guide";
+      guide.setAttribute("role", "presentation");
+      guide.textContent = "既存の登録がある場合は、必ず下の候補をタップして選択してください。";
+      guide.addEventListener("mousedown", function (ev) { ev.preventDefault(); });
+      list.appendChild(guide);
+      shownWithItems = true;
+      showUnselectedWarning(false);
       /* 画面には 氏名＋ふりがな＋区 だけを出す。登録番号（id）は表示せず、選んだときに clientId として送る */
       items.forEach(function (item, idx) {
         var li = document.createElement("li");
@@ -784,7 +870,7 @@
       var note = document.createElement("li");
       note.className = "s-note";
       note.setAttribute("aria-hidden", "true");
-      note.textContent = "候補にない場合は、そのまま入力してください。";
+      note.textContent = "候補にない場合（初めての方）は、そのまま入力してください。";
       note.addEventListener("mousedown", function (ev) { ev.preventDefault(); });
       list.appendChild(note);
       list.hidden = false;
@@ -852,6 +938,8 @@
     /* IME変換中も 300ms 止まれば検索する（スマホの予測変換対策） */
     input.addEventListener("input", function () {
       onClientNameEdited();
+      shownWithItems = false;
+      showUnselectedWarning(false);
       schedule();
     });
     input.addEventListener("focus", function () {
@@ -863,7 +951,11 @@
     input.addEventListener("blur", function () {
       if (timer) clearTimeout(timer);
       seq++;
-      setTimeout(close, 150);
+      setTimeout(function () {
+        close();
+        /* 候補が出ていたのに選ばなかった */
+        showUnselectedWarning(shownWithItems && !selectedClient.id && !!valueOf("clientName"));
+      }, 150);
     });
     input.addEventListener("keydown", function (ev) {
       if (list.hidden || !items.length) return;
@@ -881,7 +973,13 @@
       }
     });
 
-    return { close: close };
+    return {
+      close: function () {
+        close();
+        shownWithItems = false;
+        showUnselectedWarning(false);
+      }
+    };
   }
 
   /* 二重送信の防止：画面を開くたびに1回限りの送信IDを作る。受付完了ページの再読み込みなどで
@@ -975,6 +1073,7 @@
 
     window.addEventListener("pageshow", function (ev) {
       if (ev.persisted) restoreAfterBack();
+      else resyncAfterRestore();
     });
   }
 

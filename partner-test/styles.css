@@ -338,3 +338,28 @@ textarea:focus { outline: 2px solid #147a6f; outline-offset: 0; }
 }
 
 #serviceAddressWrap { margin-top: 8px; }
+
+/* ===== 2026-12-08 追加 ===== */
+
+/* 候補の先頭に出す案内（登録済みの方は必ず選ぶ） */
+.suggest li.s-guide {
+  cursor: default;
+  min-height: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #8a4b00;
+  background: #fff6e5;
+}
+.suggest li.s-guide:hover { background: #fff6e5; }
+
+/* 候補が出たのに選ばずに離れたときの注意（エラーではなく、送信もできる） */
+.client-warn {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #8a4b00;
+  background: #fff6e5;
+  border-left: 3px solid #e0a100;
+  border-radius: 0 6px 6px 0;
+  padding: 8px 10px;
+}
