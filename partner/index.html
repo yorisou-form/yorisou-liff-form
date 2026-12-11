@@ -8,7 +8,7 @@
   <title>支援依頼フォーム｜一般社団法人よりそう</title>
   <link rel="icon" href="../favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="../favicon.png">
-  <link rel="stylesheet" href="styles.css?v=20261208a">
+  <link rel="stylesheet" href="styles.css?v=20261211a">
 </head>
 <body>
   <main class="form-wrap">
@@ -105,24 +105,6 @@
         <p class="field-error" hidden></p>
       </section>
 
-      <section class="card q-card" data-field="clientKana" data-client-new>
-        <label class="q" for="clientKana">利用者のふりがな<span class="req">*</span></label>
-        <div class="input-line">
-          <input id="clientKana" name="clientKana" type="text" maxlength="80" autocomplete="off" placeholder="例：やまだ たろう">
-        </div>
-        <p class="hint">候補から選ばなかったときだけ必要です（同じお名前の方と区別するため）。</p>
-        <p class="field-error" hidden></p>
-      </section>
-
-      <section class="card q-card" data-field="clientBirthDate" data-client-new>
-        <label class="q" for="clientBirthDate">利用者の生年月日</label>
-        <div class="input-line">
-          <input id="clientBirthDate" name="clientBirthDate" type="date" min="1900-01-01">
-        </div>
-        <p class="hint">分かる場合だけご記入ください。</p>
-        <p class="field-error" hidden></p>
-      </section>
-
       <!-- ===== 支援の種類・日時 ===== -->
       <section class="card q-card" data-field="supportType">
         <label class="q" for="supportType">支援の種類<span class="req">*</span></label>
@@ -209,6 +191,7 @@
           </div>
           <p class="hint">番地まで分かると、移動時間を正しく計算できます。</p>
         </div>
+        <p id="serviceAddressFromHint" class="hint" hidden>この支援の種類では、下の「出発元」に住所・施設名を入力してください（ここでは入力しません）。</p>
         <p class="field-error" hidden></p>
       </section>
 
@@ -318,7 +301,7 @@
         <div class="input-line">
           <input id="fromPlace" name="fromPlace" type="text" maxlength="160" placeholder="例：○○病院 3階病棟">
         </div>
-        <p class="hint">空欄なら「職員が最初に向かう場所」と同じになります。</p>
+        <p id="fromPlace-hint" class="hint">空欄なら「職員が最初に向かう場所」と同じになります。</p>
         <p class="field-error" hidden></p>
       </section>
 
@@ -515,7 +498,7 @@
     </div>
   </main>
 
-  <script src="config.js?v=20261208a"></script>
-  <script src="app.js?v=20261208a"></script>
+  <script src="config.js?v=20261211a"></script>
+  <script src="app.js?v=20261211a"></script>
 </body>
 </html>
