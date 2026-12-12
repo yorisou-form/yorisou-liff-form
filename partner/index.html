@@ -8,7 +8,7 @@
   <title>支援依頼フォーム｜一般社団法人よりそう</title>
   <link rel="icon" href="../favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="../favicon.png">
-  <link rel="stylesheet" href="styles.css?v=20261211a">
+  <link rel="stylesheet" href="styles.css?v=20261212a">
 </head>
 <body>
   <main class="form-wrap">
@@ -175,23 +175,7 @@
             <option value="わからない">わからない</option>
           </select>
         </div>
-        <p class="hint">職員が最初に向かう場所の区を選んでください。近くにいる職員を割り当てるのに使います。</p>
-        <p class="field-error" hidden></p>
-      </section>
-
-      <section class="card q-card" data-field="serviceAddress">
-        <div class="q">職員が最初に向かう場所<span class="req">*</span></div>
-        <div class="opts">
-          <label class="opt"><input type="radio" name="serviceAddressType" value="home">利用者の自宅（登録されている住所）</label>
-          <label class="opt"><input type="radio" name="serviceAddressType" value="address">自宅以外（住所・施設名を入力）</label>
-        </div>
-        <div id="serviceAddressWrap" hidden>
-          <div class="input-line">
-            <input id="serviceAddress" name="serviceAddress" type="text" maxlength="160" autocomplete="off" placeholder="例：北九州市小倉北区浅野3-2-1／○○病院 3階病棟" disabled>
-          </div>
-          <p class="hint">番地まで分かると、移動時間を正しく計算できます。</p>
-        </div>
-        <p id="serviceAddressFromHint" class="hint" hidden>この支援の種類では、下の「出発元」に住所・施設名を入力してください（ここでは入力しません）。</p>
+        <p class="hint">支援を行う場所の区を選んでください。近くにいる職員を割り当てるのに使います。</p>
         <p class="field-error" hidden></p>
       </section>
 
@@ -201,7 +185,7 @@
         <div class="input-line">
           <input id="pickupPlace" name="pickupPlace" type="text" maxlength="160" placeholder="ご自宅の住所、施設名など">
         </div>
-        <p class="hint">空欄なら「職員が最初に向かう場所」と同じになります。</p>
+        <p class="hint">分かる範囲でご記入ください。空欄のままでも送信できます。</p>
         <p class="field-error" hidden></p>
       </section>
 
@@ -301,7 +285,7 @@
         <div class="input-line">
           <input id="fromPlace" name="fromPlace" type="text" maxlength="160" placeholder="例：○○病院 3階病棟">
         </div>
-        <p id="fromPlace-hint" class="hint">空欄なら「職員が最初に向かう場所」と同じになります。</p>
+        <p id="fromPlace-hint" class="hint">出発する場所の住所または施設名を、分かる範囲でご記入ください。番地まで分かると、移動時間を正しく計算できます。空欄のままでも送信できます。</p>
         <p class="field-error" hidden></p>
       </section>
 
@@ -394,7 +378,7 @@
         <div class="input-line">
           <input id="place" name="place" type="text" maxlength="160" placeholder="例：ご自宅、○○病院 玄関">
         </div>
-        <p class="hint">空欄なら「職員が最初に向かう場所」と同じになります。</p>
+        <p class="hint">分かる範囲でご記入ください。空欄のままでも送信できます。</p>
         <p class="field-error" hidden></p>
       </section>
 
@@ -498,7 +482,7 @@
     </div>
   </main>
 
-  <script src="config.js?v=20261211a"></script>
-  <script src="app.js?v=20261211a"></script>
+  <script src="config.js?v=20261212a"></script>
+  <script src="app.js?v=20261212a"></script>
 </body>
 </html>

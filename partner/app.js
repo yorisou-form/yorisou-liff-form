@@ -4,7 +4,7 @@
  *
  * 2026-12 改修（docs/form_review.md）
  *  - 業務タグ：支援の種類 → businessTag（config.js の BUSINESS_TAG_MAP）
- *  - エリア区分 area ＋ 職員が最初に向かう場所 serviceAddressType / serviceAddress
+ *  - エリア区分 area（2026-12-12 「職員が最初に向かう場所」serviceAddressType / serviceAddress は廃止）
  *  - 利用者の特定キー：候補選択で clientId（選ばないときは氏名のみ。2026-12-11 ふりがな・生年月日の入力欄は廃止）
  *  - 想定所要時間 estimatedDurationMin と eventStart / estimatedEnd
  *  - 依頼元：その他のとき 所属 requesterOrg・連絡先 requesterContact。申し送り handover
@@ -281,7 +281,7 @@
       "手続き同行": ["お迎え先", "ご自宅の住所、施設名など"]
     },
     fromPlace: {
-      /* 2026-12：出発元は「職員が最初に向かう場所」で補完できるので任意にした */
+      /* 出発元は任意（2026-12-12 「職員が最初に向かう場所」の廃止後も任意のまま） */
       "転院・送迎": ["出発元（病院）", "例：○○病院 3階病棟"],
       "施設入居": ["出発元", "例：ご自宅、○○病院"]
     },
@@ -325,7 +325,6 @@
       showCard(sec, !!type && types.indexOf(type) >= 0);
     });
     Object.keys(LABELS).forEach(function (f) { applyLabel(f, type); });
-    syncServiceAddress();
     updateDateFieldMode();
     updateTimeSlotMode();
     applyDefaultDuration(type);
@@ -410,86 +409,6 @@
     if (selectedClient.id && normalizeName(valueOf("clientName")) !== selectedClient.name) {
       setSelectedClient(null);
     }
-  }
-
-  /* ===== エリア・最初に向かう場所 ===== */
-  /* 「出発元」の欄を持つ支援の種類（2026-12-11：自宅以外の住所はこの欄に入力してもらう） */
-  function hasOwnFromPlace(type) {
-    type = type || valueOf("supportType");
-    return type === "転院・送迎" || type === "施設入居";
-  }
-
-  /* 「自宅以外」を選び、かつ出発元の欄に入力してもらう場合（出発元が必須になる） */
-  function fromPlaceRequired() {
-    return hasOwnFromPlace() && radioValue("serviceAddressType") === "address";
-  }
-
-  function syncServiceAddress() {
-    var type = radioValue("serviceAddressType");
-    var wrap = $("serviceAddressWrap");
-    var input = $("serviceAddress");
-    var isAddress = type === "address";
-    var showInput = isAddress && !hasOwnFromPlace();
-    if (wrap) wrap.hidden = !showInput;
-    if (input) {
-      input.disabled = !showInput;
-      /* 支援の種類を切り替えただけでは入力済みの内容を消さない（自宅に戻したときだけ消す） */
-      if (!isAddress) input.value = "";
-    }
-    var note = $("serviceAddressFromHint");
-    if (note) note.hidden = !fromPlaceRequired();
-    syncFromPlaceRequired();
-  }
-
-  /* 自宅以外を選んだときだけ、出発元に必須マークと案内文を出す */
-  function syncFromPlaceRequired() {
-    var label = document.querySelector('label[for="fromPlace"]');
-    var hint = $("fromPlace-hint");
-    var req = fromPlaceRequired();
-    if (label) {
-      var star = label.querySelector(".req[data-fp]");
-      if (req && !star) {
-        star = document.createElement("span");
-        star.className = "req";
-        star.setAttribute("data-fp", "");
-        star.textContent = "*";
-        label.appendChild(star);
-      } else if (!req && star) {
-        star.remove();
-      }
-    }
-    if (hint) {
-      if (!hint.hasAttribute("data-default")) hint.setAttribute("data-default", hint.textContent);
-      hint.textContent = req
-        ? "「職員が最初に向かう場所」で自宅以外を選んだので、出発元の入力が必要です。番地まで分かると、移動時間を正しく計算できます。"
-        : hint.getAttribute("data-default");
-    }
-    if (!req) clearError("fromPlace");
-  }
-
-  /* 種類ごとの「最初に向かう場所」の既存項目。空欄なら送信時に補完する */
-  function firstPlaceField(type) {
-    if (type === "受診同行") return "pickupPlace";
-    if (type === "転院・送迎" || type === "施設入居") return "fromPlace";
-    if (type) return "place";
-    return "";
-  }
-
-  function serviceAddressText() {
-    var t = radioValue("serviceAddressType");
-    if (t === "home") return "利用者の自宅";
-    if (t === "address") {
-      var el = $("serviceAddress");
-      return el && !el.disabled ? valueOf("serviceAddress") : "";
-    }
-    return "";
-  }
-
-  function autoFillFirstPlace() {
-    var field = firstPlaceField(valueOf("supportType"));
-    var el = field ? $(field) : null;
-    if (!el || el.disabled) return;
-    if (!String(el.value || "").trim()) el.value = serviceAddressText();
   }
 
   /* ===== 想定所要時間・終了見込み ===== */
@@ -610,15 +529,6 @@
     }
 
     if (!valueOf("area")) errors.push({ id: "area", message: "支援先のエリアを選んでください。" });
-    var addrType = radioValue("serviceAddressType");
-    if (!addrType) {
-      errors.push({ id: "serviceAddress", message: "職員が最初に向かう場所を選んでください。" });
-    } else if (addrType === "address" && hasOwnFromPlace()) {
-      /* 転院・送迎／施設入居：住所の入力欄は出さず、出発元（必須）に入力してもらう */
-      if (!valueOf("fromPlace")) errors.push({ id: "fromPlace", message: "出発元の住所または施設名を入力してください。" });
-    } else if (addrType === "address" && !valueOf("serviceAddress")) {
-      errors.push({ id: "serviceAddress", message: "住所または施設名を入力してください。" });
-    }
 
     function optionalTime(id, label) {
       var v = valueOf(id);
@@ -629,7 +539,7 @@
 
     var type = valueOf("supportType");
     if (type === "受診同行") {
-      /* お迎え先は空欄なら「職員が最初に向かう場所」で補完する。
+      /* お迎え先は任意。
        * 2026-12-08：お迎え時間・予約時間は任意（入れたときだけ 8:30〜16:00 と前後を確かめる） */
       var pickup = valueOf("pickupTime");
       if (pickup && !inSupportWindow(pickup)) {
@@ -711,7 +621,6 @@
     if (!valueOf("submissionId")) $("submissionId").value = newSubmissionId();
     syncRequesterName();
     applyCalendarFields();
-    autoFillFirstPlace();
     applyDeadlineSubmitFields();
     applyUndatedSubmitFields();
     $("partner-form").submit();
@@ -771,14 +680,13 @@
   }
 
   /* bfcache を使わない「戻る」：ブラウザが一部の入力（支援の種類・チェックなど）だけを戻すことがあるので、
-   * 表示（種類ごとの項目・依頼者・最初に向かう場所）を入力に合わせ直す（2026-12-08） */
+   * 表示（種類ごとの項目・依頼者）を入力に合わせ直す（2026-12-08） */
   function resyncAfterRestore() {
     toggleConditional();
     var noPref = $("noPreferredDate");
     if (isDateOptionalType() && noPref) noPref.checked = false;
     toggleNoPreferredDate();
     syncRequesterName();
-    syncServiceAddress();
   }
 
   /* ===== 利用者名の候補検索 =====
@@ -1053,13 +961,6 @@
       syncRequesterName();
       if (valueOf("requesterOther")) clearError("requesterName");
     });
-    document.querySelectorAll('input[name="serviceAddressType"]').forEach(function (el) {
-      el.addEventListener("change", function () {
-        syncServiceAddress();
-        clearError("serviceAddress");
-        clearError("fromPlace");
-      });
-    });
     $("area").addEventListener("change", function () { clearError("area"); });
     $("durationSelect").addEventListener("change", function () {
       durationTouched = true;
@@ -1077,7 +978,6 @@
     toggleConditional();
     toggleNoPreferredDate();
     syncRequesterName();
-    syncServiceAddress();
     setSelectedClient(null);
 
     var clientSearch = setupClientSearch();
@@ -1096,7 +996,6 @@
       toggleConditional();
       toggleNoPreferredDate();
       syncRequesterName();
-      syncServiceAddress();
       clearAllErrors();
     });
 

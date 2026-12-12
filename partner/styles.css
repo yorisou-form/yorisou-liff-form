@@ -337,8 +337,6 @@ textarea:focus { outline: 2px solid #147a6f; outline-offset: 0; }
   border-left-color: #e0a100;
 }
 
-#serviceAddressWrap { margin-top: 8px; }
-
 /* ===== 2026-12-08 追加 ===== */
 
 /* 候補の先頭に出す案内（登録済みの方は必ず選ぶ） */
