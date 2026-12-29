@@ -1,8 +1,8 @@
-// オフライン専用。両リポジトリの同名ファイルは契約テストで照合する。
+// 予定生成の共通処理とオフライン用サービス。両リポジトリの同名ファイルは契約テストで照合する。
 const StaffSchedule = (() => {
   const durations = Object.freeze({
     訪問: 60, 受診同行: 180, 面談: 60, 買物支援: 90, 手続き同行: 120,
-    入退院支援: 120, '転院・送迎': 120, 施設入居: 180, 同行: 120, その他: 60
+    入退院支援: 120, '転院・送迎': 120, 施設入居: 180, 同行: 120, 連携: 30, その他: 60
   });
   const fields = ('submissionId clientId businessTag supportType preferredDate eventStart estimatedDurationMin estimatedEnd ' +
     'serviceAddressType serviceAddress place pickupPlace fromPlace startTime pickupTime departureTime otherDetail handover notes').split(' ');
@@ -24,7 +24,7 @@ const StaffSchedule = (() => {
   function placeDefault(tag) {
     if (tag === '受診同行') return {label:'お迎え先', type:'address'};
     if (tag === '転院・送迎' || tag === '施設入居') return {label:'出発元', type:'address'};
-    if (tag === '入退院支援') return {label:'指定場所', type:'address'};
+    if (tag === '入退院支援' || tag === '連携') return {label:'指定場所', type:'address'};
     return {label:'場所', type:tag === 'その他' ? '' : 'home'};
   }
   // GAS の htmlToText_ がタグや文字参照を改行・区切りに戻さないようにする。
@@ -53,10 +53,10 @@ const StaffSchedule = (() => {
       handover: handover.trim(), notes: notes.trim()};
   }
   function validate(p) {
-    if (!p || Object.keys(p).length !== fields.length || fields.some(k => !Object.hasOwn(p,k) ||
+    if (!p || Object.keys(p).length !== fields.length || fields.some(k => !Object.prototype.hasOwnProperty.call(p,k) ||
         (k !== 'estimatedDurationMin' && (typeof p[k] !== 'string' || p[k].length > 1000 || /[<>&\r]/.test(p[k])))))
       throw Error('送信項目が不正です。記号 < > & は使えません。');
-    if (!/^[\w-]{1,100}$/.test(p.submissionId) || !Object.hasOwn(durations,p.businessTag)) throw Error('送信IDまたは業務区分が不正です。');
+    if (!/^[\w-]{1,100}$/.test(p.submissionId) || !Object.prototype.hasOwnProperty.call(durations,p.businessTag)) throw Error('送信IDまたは業務区分が不正です。');
     const date = new Date(p.preferredDate + 'T00:00:00Z');
     if (!/^\d{4}-\d\d-\d\d$/.test(p.preferredDate) || isNaN(date) ||
         date.toISOString().slice(0,10) !== p.preferredDate) throw Error('日付を確認してください。');
@@ -78,14 +78,31 @@ const StaffSchedule = (() => {
     if (tag === '手続き同行') path = 'お迎え ' + p.place;
     if (tag === '転院・送迎') path = '出発 ' + p.departureTime + ' ' + p.fromPlace + ' → 到着';
     if (tag === '施設入居') path = p.fromPlace;
-    const lines = ['========== 入力エリア ==========', '※テスト送信', '依頼元：よりそう職員（' + p.requesterName + '様）',
+    const lines = ['========== 入力エリア ==========', ...(p.test ? ['※テスト送信'] : []), '依頼元：よりそう職員（' + p.requesterName + '様）',
       '利用者ID：' + p.clientId, '用件：' + tag + (p.otherDetail ? '（' + p.otherDetail.replace(/\n+/g,' ') + '）' : ''), '行程：' + path];
     for (const [label, value] of [['申し送り',p.handover],['依頼時の備考',p.notes]]) {
       if (value) lines.push(label + '：', block(value));
     }
     return lines.concat('受付：' + p.receiptNo, '========== 自動記載エリア（編集しないでください） ==========',
-      '【利用者情報】', '住所：' + (client.address || '未登録'), '【今回の注意点】', block(client.caution) || 'なし',
+      '【利用者情報】', '住所：' + (client.address || '未登録'), '【今回の注意点】', block(client.caution) || '自動記載待ち',
       '========== 支援記録エリア ==========', '（ここに支援記録を記入）').join('\n');
+  }
+
+  function build(p,s,c,receiptNo,test = false) {
+    const home = p.serviceAddressType === 'home';
+    const address = single(c.address);
+    const location = home ? address : p.serviceAddress;
+    if (!location) throw Error('住所未登録です。場所を指定してください。');
+    const stamp = time => ({dateTime:p.preferredDate + 'T' + time + ':00+09:00', timeZone:'Asia/Tokyo'});
+    const start = stamp(p.eventStart), end = stamp(p.estimatedEnd);
+    const payload = {...p, source:'staff', test, receiptNo, requesterName:single(s.name),
+      clientName:single(c.clientName), clientArea:single(c.clientArea), area:home ? single(c.clientArea) : ''};
+    const ward = titleWard(payload.clientArea);
+    const event = {summary:'[' + p.businessTag + '] ' + payload.clientName + (ward ? '（' + ward + '）' : ''),
+      start, end, location, description:description(payload,{address,caution:c.caution}), extendedProperties:{private:{
+        yoSource:'staff', yoReq:receiptNo, yoStaffId:s.staffId, yoCid:c.clientId, yoTag:p.businessTag, yoArea:payload.area
+      }}};
+    return {calendarId:s.calendarId, event, provisional:false, payload};
   }
 
   // verify は信頼側で注入する同期のテスト用検証器。ブラウザの入力から設定しない。
@@ -118,21 +135,9 @@ const StaffSchedule = (() => {
       const matches = clients.filter(c => c.clientId === p.clientId);
       const c = matches[0];
       if (!p.clientId || matches.length !== 1 || c.active !== true || /解約/.test(c.status) || !c.clientName?.trim()) throw Error('利用者を選択してください。');
-      const home = p.serviceAddressType === 'home';
-      const address = single(c.address);
-      const location = home ? address : p.serviceAddress;
-      if (!location) throw Error('住所未登録です。場所を指定してください。');
-      const stamp = time => ({dateTime:p.preferredDate + 'T' + time + ':00+09:00', timeZone:'Asia/Tokyo'});
-      const start = stamp(p.eventStart), end = stamp(p.estimatedEnd);
       const receiptNo = commit ? 'STF-' + jst(now()).slice(0,10).replaceAll('-','') + '-' + String(saved.size+1).padStart(3,'0') : 'プレビュー';
-      const payload = {...p, source:'staff', test:true, receiptNo, requesterName:single(s.name),
-        clientName:single(c.clientName), clientArea:single(c.clientArea), area:home ? single(c.clientArea) : ''};
-      const ward = titleWard(payload.clientArea);
-      const event = {summary:'[' + p.businessTag + '] ' + payload.clientName + (ward ? '（' + ward + '）' : ''),
-        start, end, location, description:description(payload,{address,caution:c.caution}), extendedProperties:{private:{
-          yoSource:'staff', yoReq:receiptNo, yoStaffId:s.staffId, yoCid:c.clientId, yoTag:p.businessTag, yoArea:payload.area
-        }}};
-      const result = {calendarId:s.calendarId, event, provisional:false, payload};
+      const result = build(p,s,c,receiptNo,true);
+      const {start,end} = result.event;
       if (commit) {
         for (const row of events) {
           const e = row.event;
@@ -156,6 +161,6 @@ const StaffSchedule = (() => {
     }
     return Date.parse(value);
   }
-  return {durations, placeDefault, jst, request, createService, instant};
+  return {durations, placeDefault, jst, request, validate, build, createService, instant};
 })();
 if (typeof module !== 'undefined') module.exports = StaffSchedule;

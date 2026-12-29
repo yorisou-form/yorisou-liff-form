@@ -6,15 +6,18 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>職員予定登録フォーム｜よりそう</title>
 <link rel="stylesheet" href="styles.css">
+<script defer src="config.js"></script>
+<script defer src="connection.js"></script>
 <script defer src="schedule.js"></script>
 <script defer src="app.js"></script>
 <main>
-<header><span>一般社団法人 よりそう</span><strong>通信なし・テスト用</strong></header>
+<header><span>一般社団法人 よりそう</span><strong id="mode">通信なし・テスト用</strong></header>
 <h1>職員予定登録フォーム</h1>
 <p id="identity">登録は無効です</p>
 <form id="schedule" autocomplete="off">
 <fieldset disabled id="controls">
 <label>利用者<input id="search" type="search" placeholder="氏名・ふりがなで絞り込み"></label>
+<button type="button" id="lookup" hidden>利用者を検索</button>
 <small id="resultHint"></small>
 <div id="clients" class="choices"></div>
 <div class="label">業務区分</div>
@@ -34,6 +37,7 @@
 <label>申し送り<textarea id="handover" maxlength="1000"></textarea></label>
 <label>備考<textarea id="notes" maxlength="1000"></textarea></label>
 </details>
+<button type="button" id="confirm" hidden>予定を確認</button>
 <section aria-live="polite"><b id="title"></b><div id="when"></div><div id="where"></div>
 <details id="preview" hidden><summary>説明欄のプレビュー</summary><pre id="description"></pre></details></section>
 <button type="submit" id="save" disabled>本人の予定にテスト登録</button>
@@ -42,6 +46,6 @@
 <p role="status" id="status"></p>
 <label id="keepLabel" hidden><input id="keepDay" type="checkbox">同じ日付で続ける</label>
 <button id="again" hidden>続けて登録</button>
-<footer>架空データのみ使用してください。再読み込みで消去されます。</footer>
+<footer id="notice">架空データのみ使用してください。再読み込みで消去されます。</footer>
 </main>
 </html>
