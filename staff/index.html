@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>職員予定登録フォーム｜よりそう</title>
+<link rel="stylesheet" href="styles.css">
+<script defer src="schedule.js"></script>
+<script defer src="app.js"></script>
+<main>
+<header><span>一般社団法人 よりそう</span><strong>通信なし・テスト用</strong></header>
+<h1>職員予定登録フォーム</h1>
+<p id="identity">登録は無効です</p>
+<form id="schedule" autocomplete="off">
+<fieldset disabled id="controls">
+<label>利用者<input id="search" type="search" placeholder="氏名・ふりがなで絞り込み"></label>
+<small id="resultHint"></small>
+<div id="clients" class="choices"></div>
+<div class="label">業務区分</div>
+<div id="tags" class="choices"></div>
+<details id="extra"><summary id="extraLabel">ほかの業務</summary><div id="extraTags" class="choices"></div></details>
+<div class="row"><label>日付<input type="date" id="day" required></label>
+<button type="button" id="today">今日</button><button type="button" id="tomorrow">明日</button></div>
+<div class="row"><label>開始<input type="time" id="time" list="times" required></label>
+<label>所要（分）<input type="number" id="duration" min="1" max="720" required></label>
+</div>
+<datalist id="times"></datalist>
+<div class="choices"><button type="button" id="short">30分</button><button type="button" id="hour">60分</button><button type="button" id="ninety">90分</button></div>
+<label id="detailLabel" hidden>その他の内容<input id="detail" maxlength="40"></label>
+<details id="more"><summary>場所を変更・申し送り・備考</summary>
+<label><span id="placeLabel">場所</span><select id="kind"><option value="">選択してください</option><option value="home">自宅（台帳）</option><option value="address">指定場所</option></select></label>
+<label id="addressLabel" hidden>住所・施設名<input id="address"></label>
+<label>申し送り<textarea id="handover" maxlength="1000"></textarea></label>
+<label>備考<textarea id="notes" maxlength="1000"></textarea></label>
+</details>
+<section aria-live="polite"><b id="title"></b><div id="when"></div><div id="where"></div>
+<details id="preview" hidden><summary>説明欄のプレビュー</summary><pre id="description"></pre></details></section>
+<button type="submit" id="save" disabled>本人の予定にテスト登録</button>
+</fieldset>
+</form>
+<p role="status" id="status"></p>
+<label id="keepLabel" hidden><input id="keepDay" type="checkbox">同じ日付で続ける</label>
+<button id="again" hidden>続けて登録</button>
+<footer>架空データのみ使用してください。再読み込みで消去されます。</footer>
+</main>
+</html>
