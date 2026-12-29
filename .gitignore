@@ -1,1 +1,5 @@
 .DS_Store
+
+/staff-schedule/*.local.js
+/gas/staff-schedule-*/*.local.*
+/staff-schedule/.env*

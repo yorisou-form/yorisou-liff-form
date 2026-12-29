@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>職員予定登録 | よりそう</title>
+<link rel="stylesheet" href="styles.css">
+<script defer src="config.js"></script>
+<script defer src="core.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<main>
+<header><small>一般社団法人よりそう</small><h1>職員予定登録</h1></header>
+<fieldset id="controls">
+<section id="login">
+<label>職員個別キー<input id="key" type="password" autocomplete="off"></label>
+<button id="auth">本人確認</button>
+</section>
+<div id="workspace" hidden>
+<div class="row"><strong id="staff"></strong><button class="sub" id="exit">終了・認証解除</button></div>
+<div id="editor">
+<section>
+<h2>1　利用者を選択</h2>
+<div class="row"><input aria-label="利用者名" placeholder="利用者名" id="query"><button id="search">台帳検索</button></div>
+<div id="results"></div><strong id="client"></strong>
+</section>
+<form id="schedule">
+<section>
+<h2>2　業務と日時</h2>
+<label>業務<select id="work" required><option value="">選択してください</option></select></label>
+<label>日付（日本時間）<input required type="date" id="date"></label>
+<div class="row"><button type="button" class="sub" id="today">今日</button><button type="button" class="sub" id="tomorrow">明日</button></div>
+<div class="row"><label>開始<input type="time" id="start" required></label><label>終了<input type="time" id="end" required></label></div>
+<label>所要時間（分）<input type="number" min="1" max="1439" id="duration" required></label>
+<div class="row" id="presets"></div>
+</section>
+<section>
+<h2>3　場所と支援内容</h2>
+<label>場所の種類<select id="placeType"><option>自宅</option><option>施設</option><option>その他</option></select></label>
+<label>住所・施設名など<input id="place" required maxlength="500"></label>
+<label>支援先エリア（任意）<input id="area" maxlength="80"></label>
+<div id="fields"></div>
+<details><summary>詳細・申し送り（任意）</summary><div id="extra"></div></details>
+</section>
+<section><output id="preview"></output><button id="submit">登録内容を確認</button></section>
+</form>
+</div>
+<section id="done" hidden>
+<h2 id="state"></h2><p id="receipt"></p>
+<a id="link" target="_blank" rel="noreferrer">Google カレンダーで確認・変更</a>
+<button id="cancel" class="danger">この予定を取り消す</button>
+<button id="next">続けて登録</button>
+</section>
+<details id="recovery"><summary>登録結果の確認・取消</summary>
+<div id="history"></div>
+<label>送信識別子<input id="submission" autocomplete="off"></label>
+<button id="status" class="sub">結果を確認</button>
+</details>
+</div>
+</fieldset>
+<p id="notice" role="status"></p>
+</main></body></html>
