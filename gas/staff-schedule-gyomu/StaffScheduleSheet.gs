@@ -80,13 +80,27 @@ function staffExcludedIds_(book, env) {
   return excluded;
 }
 
+function staffReceiptNumbers_(text) {
+  const labeled = [], other = [];
+  const pattern = /(^受付[：:][^\S\r\n\u2028\u2029]*|^|[^A-Za-z0-9-])(STF-(\d{4})(\d{2})(\d{2})-(\d{3,}))(?![A-Za-z0-9-])/gm;
+  let match;
+  while ((match = pattern.exec(text))) {
+    const date = match[3]+'-'+match[4]+'-'+match[5];
+    const seq = Number(match[6]);
+    if (!Number.isSafeInteger(seq) || seq < 1 || !Number.isFinite(Date.parse(date)) ||
+        !new Date(date).toISOString().startsWith(date)) continue;
+    (match[1].startsWith('受付') ? labeled : other).push(match[2]);
+  }
+  return {labeled, other};
+}
+
 // yoCid と通常の yoReq は支援依頼でも使う。職員用の識別子だけが残った予定は拒否。
 function staffHasFormMarker_(event) {
   const meta = event.extendedProperties?.private || {};
   return meta.source === 'staff-schedule-form' || meta.yoSource === 'staff-schedule-form' ||
     'yoStaffId' in meta || 'staffId' in meta || 'submissionId' in meta || meta.yoStatus === 'REGISTERED' ||
     /^STF-/.test(meta.yoReq) || /^STF-/.test(meta.receiptNo) ||
-    /(?:^|\n)受付[：:]\s*STF-/.test(event.description);
+    staffReceiptNumbers_(String(event.description || '')).labeled.length > 0;
 }
 
 function staffActiveEvent_(env, staffId, event, row) {

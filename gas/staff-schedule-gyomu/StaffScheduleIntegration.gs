@@ -48,16 +48,7 @@ function staffCheckLog_(job, staff, rows) {
   for (const r of rows) {
     const row = job.lookup({id:r.eventId});
     const text = [r.content,r.location,r.record].join('\n');
-    const labeled = [], other = [];
-    const pattern = /(^受付[：:][ \t]*|^|[^A-Za-z0-9-])(STF-(\d{4})(\d{2})(\d{2})-(\d{3,}))(?![A-Za-z0-9-])/gm;
-    let match;
-    while ((match = pattern.exec(text))) {
-      const date = match[3]+'-'+match[4]+'-'+match[5];
-      const seq = Number(match[6]);
-      if (!Number.isSafeInteger(seq) || seq < 1 || !Number.isFinite(Date.parse(date)) ||
-          !new Date(date).toISOString().startsWith(date)) continue;
-      (match[1].startsWith('受付') ? labeled : other).push(match[2]);
-    }
+    const {labeled, other} = staffReceiptNumbers_(text);
     const receipts = labeled.length ? labeled : other;
     if (!row && !receipts.length) continue;
     if (!row || row.status !== 'REGISTERED' || !row.staffId || row.staffId !== owners.get(r.staff) ||

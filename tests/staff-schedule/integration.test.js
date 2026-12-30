@@ -56,8 +56,18 @@ test('空欄IDの通常・支援依頼を通し、不完全な職員予定と取
     check({},true);
     check(meta({yoReq:'legacy',yoCid:'demo'}),true);
     check(events[0],id==='s0');
+    check({description:'受付：STF-123'},true);
+    check({description:'備考 受付：STF-20261230-001'},true);
+    for(const [description,ok] of [
+      ['受付：　STF-20261230-001',false],['受付:　\t\u00a0STF-20261230-1000',false],
+      ['受付：　STF-20261230-001-A',true],['受付：　\nSTF-20261230-001',true],
+      ['受付：STF-A',true],['備考\n受付:STF-20261230-01',true],
+      ['受付：STF-20261230-001-A',true],['受付：STF-20260230-001',true],
+      ['受付：STF-20261230-000',true],['受付：STF-20261230-001',false],
+      ['備考\n受付: STF-20261230-1000',false]
+    ]) check({description},ok);
     for(const e of [{id:events[0].id},{summary:'【取消】予定'},{status:'cancelled'},
-      {description:'受付：STF-123'},meta({yoReq:'STF-123'}),meta({yoStaffId:'s0'}),
+      meta({yoReq:'STF-123'}),meta({yoStaffId:'s0'}),
       meta({source:'staff-schedule-form'}),meta({submissionId:'missing'}),
       {...events[0],...meta({...events[0].extendedProperties.private,yoCid:'other'})}]) check(e,false);
   }
@@ -227,6 +237,38 @@ function monthlyFixture(){
   }
   return {...fixture,logs,prompts,blocked,staff};
 }
+
+test('Medium-03 形式外の受付欄がある通常予定を取得し実績ログと評価に含める',requiresReference,()=>{
+  const {ctx,events,call,staff,tables,logs,prompts}=monthlyFixture();
+  const cancelled=events[0];
+  assert.equal(call('staffCancelSchedule').status,'CANCELLED');
+  assert.equal(call('staffRegisterSchedule',{
+    submissionId:require('node:crypto').randomUUID(),start:'13:00',end:'14:00'
+  }).status,'REGISTERED');
+  events[1].extendedProperties.private.yoCid='other';
+  tables.分析除外設定.push(['test',staff[1].staffId,'TRUE']);
+  function ordinary(id,description,person=staff[0]){
+    return {id,cal:person.calendarId,summary:'通常予定',description,
+      start:cancelled.start,end:cancelled.end};
+  }
+  const included=[
+    ordinary('ordinary-a','受付：STF-A'),
+    ordinary('ordinary-b','受付:STF-20261230-01'),
+    ordinary('ordinary-wide','受付：　STF-20261230-001-A'),
+    ordinary('ordinary-c','受付：STF-20261230-001-A')
+  ];
+  events.push(...included,ordinary('orphan','受付：STF-20261230-001'),
+    ordinary('orphan-wide','受付：　STF-20261230-001'),
+    ordinary('orphan-four-digits','備考\n受付: STF-20261230-1000'),
+    ordinary('excluded','受付：STF-A',staff[1]));
+  const result=ctx.aggregateMonth(ym);
+  assert.equal(result.errors.length,0);
+  assert.equal(result.events,included.length);
+  assert.deepEqual(logs.map(r=>[r[1],r[12]]),included.map(e=>[e.id,e.description]));
+  ctx.evaluateMonthlyProductivity(ym);
+  assert.equal(prompts.length,1);
+  assert.deepEqual(prompts[0].map(r=>r.eventId),included.map(e=>e.id));
+});
 
 test('High-01 未集計・別月・集計後の更新と取消で手動評価と継続評価を停止',requiresReference,()=>{
   const {ctx,tables,call,prompts,blocked,events}=monthlyFixture();
