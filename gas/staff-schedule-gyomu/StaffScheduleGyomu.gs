@@ -72,7 +72,7 @@ function staffDispatch_(envelope) {
   const {action,submissionId} = p;
   if (action === 'staffListStaff') {
     check(Object.keys(p).every(k => k === 'env' || k === 'action'),'FORBIDDEN');
-    return {staff:staffListStaff_(book,env,props)};
+    return {staff:staffCachedList_('staff.'+env, () => staffListStaff_(book,env,props))};
   }
   const schedule = ['staffCheckSchedule','staffRegisterSchedule'].includes(action);
   if (schedule || ['staffSubmissionStatus','staffCancelSchedule'].includes(action)) {
@@ -97,8 +97,9 @@ function staffDispatch_(envelope) {
       .map(({submissionId,receiptNo,status}) => ({submissionId,receiptNo,status}))};
   }
   if (action === 'staffSearchClients') {
-    const clients = staffClients_(env,{name:p.query.trim()},props).slice(0,10)
-      .map(({id,name,area}) => ({id,name,area}));
+    const q = p.query.trim();
+    const clients = staffCachedList_('clients.'+env+'.'+staffDigest_(q), () =>
+      staffClients_(env,{name:q},props).slice(0,10).map(({id,name,area}) => ({id,name,area})));
     reauthenticate();
     return {clients};
   }
@@ -293,4 +294,25 @@ function staffScheduleAction_(book, staff, p, client, secret, normalized, valida
     throw new Error('INSERT_UNKNOWN');
   }
   return staffReconcile_(table,next,staff,false,event);
+}
+
+// 一覧の短期キャッシュ（表示用のみ。登録・詳細取得・本人確認は毎回シート／台帳を読む）。TTL 10分。
+function staffCachedList_(key, load) {
+  let cache = null;
+  try { cache = typeof CacheService !== 'undefined' ? CacheService.getScriptCache() : null; } catch (_) { cache = null; }
+  const full = 'staffSchedule.list.v1.'+key;
+  if (cache) {
+    try {
+      const hit = cache.get(full);
+      if (hit) { const v = JSON.parse(hit); if (Array.isArray(v)) return v; }
+    } catch (_) { /* 読めなければ読み直す */ }
+  }
+  const value = load();
+  if (cache) {
+    try {
+      const text = JSON.stringify(value);
+      if (text.length < 90000) cache.put(full, text, 600);
+    } catch (_) { /* 保存できなくても結果は返す */ }
+  }
+  return value;
 }
