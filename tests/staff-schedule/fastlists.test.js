@@ -118,3 +118,14 @@ test('画面：所要時間は開始・終了より前、無償はチェック�
   const app = fs.readFileSync('staff-schedule/app.js', 'utf8');
   assert.ok(app.includes("input.type = 'checkbox'"));
 });
+
+test('画面：所要時間ボタンは30・60・90・120・180分の5つを1行に均等配置', () => {
+  const app = fs.readFileSync('staff-schedule/app.js', 'utf8');
+  const m = app.match(/for \(const n of \[([0-9,]+)\]\)/);
+  assert.ok(m);
+  assert.deepEqual(m[1].split(',').map(Number), [30,60,90,120,180]);
+  const css = fs.readFileSync('staff-schedule/styles.css', 'utf8');
+  assert.match(css, /#presets \{ display:grid; grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
+  const html = fs.readFileSync('staff-schedule/index.html', 'utf8');
+  assert.ok(html.includes('<input type="number" min="1" max="1439" id="duration" required>'));
+});

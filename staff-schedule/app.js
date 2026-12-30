@@ -523,7 +523,7 @@
     $('done').hidden = true;
   };
   for (const name of Object.keys(core.types)) $('work').add(new Option(name,name));
-  for (const n of [15,30,60,90,120,180]) {
+  for (const n of [30,60,90,120,180]) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'sub';
