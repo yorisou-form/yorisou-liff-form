@@ -102,7 +102,7 @@ test('環境指定で独立した中継設定を選択する',()=>{
     const window={STAFF_SCHEDULE_ENV:env};
     vm.runInNewContext(src,{window});
     assert.equal(window.STAFF_SCHEDULE_CONFIG.env,env??'test');
-    assert.equal(window.STAFF_SCHEDULE_CONFIG.endpoint,env==='prod'?'':'test-only');
+    assert.ok(env==='prod' ? new URL(window.STAFF_SCHEDULE_CONFIG.endpoint).hostname==='script.google.com' : window.STAFF_SCHEDULE_CONFIG.endpoint==='test-only');
   }
 });
 

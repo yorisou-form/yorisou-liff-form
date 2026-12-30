@@ -90,9 +90,13 @@ module.exports = function setup() {
   const auth = tables.職員認証管理;
   keys.forEach((key,i)=>auth.push([env,'s'+i,'職員A','mock'+i,digest(key).toString('hex'),
     'TRUE','2099-01-01T00:00:00Z','TRUE','1,2,3,4,5','09:00','18:00']));
-  const base = {env,key:keys[0],clientId:'demo',workType:'訪問',placeType:'自宅',
+  const base = {env,staffId:'s0',clientId:'demo',workType:'訪問',placeType:'自宅',
     date:'2027-01-15',start:'10:00',end:'11:00',submissionId:crypto.randomUUID()};
   function call(action='staffRegisterSchedule',patch={}) {
+    if (action === 'staffListStaff') {
+      const contents = JSON.stringify({env,action,...patch});
+      return JSON.parse(ctx.staffRelayPost_({postData:{contents}}));
+    }
     if (action === 'staffRegisterSchedule' && !('confirmation' in patch)) {
       const checked = call('staffCheckSchedule',patch);
       patch = {...patch,confirmation:checked.confirmation};

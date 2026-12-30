@@ -44,7 +44,7 @@ test('日付、時間、台帳、場所の検証',()=>{
 test('本人認証・台帳検索・回数制限',()=>{
   const {call,props}=setup();
   props.STAFF_SCHEDULE_PER_MINUTE='2';
-  assert.equal(call('staffWhoami',{key:randomUUID()}).error,'AUTH');
+  assert.equal(call('staffWhoami',{staffId:'unknown'}).error,'AUTH');
   assert.equal(call('staffWhoami').staffName,'職員A');
   assert.equal(call('staffSearchClients',{query:'利用者'}).clients.length,1);
   assert.equal(call().error,'RATE');
@@ -64,11 +64,11 @@ test('停止・環境・中継認証',()=>{
 });
 test('同姓同名でも本人限定・なりすまし拒否',()=>{
   const {call,keys,events}=setup();
-  for(const k of ['staffId','staffName','calendarId','force','provisional','recurrence'])
+  for(const k of ['key','staffName','calendarId','force','provisional','recurrence'])
     assert.equal(call(undefined,{[k]:true}).error,'FORBIDDEN');
   call();
-  for(const action of [undefined,cancel,status]) assert.equal(call(action,{key:keys[1]}).error,'FORBIDDEN');
-  assert.equal(call(undefined,{key:keys[1],submissionId:randomUUID()}).status,'REGISTERED');
+  for(const action of [undefined,cancel,status]) assert.equal(call(action,{staffId:'s1'}).error,'FORBIDDEN');
+  assert.equal(call(undefined,{staffId:'s1',submissionId:randomUUID()}).status,'REGISTERED');
   assert.deepEqual(events.map(e=>e.cal),['mock0','mock1']);
   events[0].extendedProperties.private.staffId='s1';
   assert.equal(call(cancel).error,'MISMATCH');
@@ -153,7 +153,9 @@ test('公開ファイルに接続先・認証値・実名などを直書きし�
   for(const dir of ['staff-schedule','gas/staff-schedule-relay','gas/staff-schedule-gyomu','gas/staff-schedule-gyomu-test','tests/staff-schedule']){
     for(const file of fs.readdirSync(dir).filter(f=>!f.includes('.local.'))){
       const src=fs.readFileSync(dir+'/'+file,'utf8');
-      assert.doesNotMatch(src,/https?:\/\/(?!example\.invalid)|@(?:group\.calendar\.|gmail\.)|AIza[\w-]{30}|[a-f0-9]{64}|(?:key|secret|token|calendarId)\s*[:=]\s*['"][^'"]{8,}/i);
+      const urlChecked = dir==='staff-schedule' && file==='config.js'
+        ? src.replace(/https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/g,'https://example.invalid') : src;
+      assert.doesNotMatch(urlChecked,/https?:\/\/(?!example\.invalid)|@(?:group\.calendar\.|gmail\.)|AIza[\w-]{30}|[a-f0-9]{64}|(?:key|secret|token|calendarId)\s*[:=]\s*['"][^'"]{8,}/i);
       assert.doesNotMatch(src,/(?:staffName|職員名)\s*[:=：]\s*['"]?(?!職員[A-Z])[一-龥]{2,}/);
       // テスト専用の分析除外確認で元から使う固定の出力文だけを1回許可する。
       const checked=dir==='gas/staff-schedule-gyomu-test' && file==='StaffScheduleDirectTest.gs'
@@ -194,14 +196,13 @@ test('プロパティの分析除外と取消タイトルを独立判定',()=>{
   call(cancel);
   assert.equal(events[0].summary.match(/【取消】/g).length,1);
 });
-test('個別キー再発行後は旧キーで照会不可',()=>{
+test('無効化（enabled=FALSE）した職員は照会不可・再有効化で照会可',()=>{
   const {call,auth,base}=setup();
-  const crypto=require('node:crypto');
-  const key=crypto.randomBytes(32).toString('hex');
   call();
-  auth[1][4]=crypto.createHash('sha256').update(key).digest('hex');
-  assert.equal(call(status,{key:base.key}).error,'AUTH');
-  assert.equal(call(status,{key}).status,'REGISTERED');
+  auth[1][5]='FALSE';
+  assert.equal(call(status,{staffId:base.staffId}).error,'AUTH');
+  auth[1][5]='TRUE';
+  assert.equal(call(status,{staffId:base.staffId}).status,'REGISTERED');
 });
 test('共通項目はサーバーで確定し強制登録しない',()=>{
   const {base,clients}=setup();
@@ -279,8 +280,8 @@ test('H-05 本人限定の一覧・未確認時は別IDでの同内容登録も�
   assert.equal(call(undefined,{submissionId:randomUUID()}).submissionId,base.submissionId);
   assert.equal(attempts,1);
   const list='staffListMySubmissions';
-  assert.deepEqual(call(list,{key:keys[1]}).submissions,[]);
-  assert.equal(call(list,{key:randomUUID()}).error,'AUTH');
+  assert.deepEqual(call(list,{staffId:'s1'}).submissions,[]);
+  assert.equal(call(list,{staffId:'unknown'}).error,'AUTH');
   const [r]=call(list).submissions;
   assert.deepEqual(Object.keys(r).sort(),['receiptNo','status','submissionId']);
   assert.equal(r.status,'FAILED');
@@ -400,7 +401,7 @@ test('M-08 住所は認証後の選択詳細だけに返す',()=>{
   clients[0].facility='施設住所';
   const [candidate]=call('staffSearchClients',{query:'利用者'}).clients;
   assert.deepEqual(Object.keys(candidate).sort(),['area','id','name']);
-  assert.equal(call('staffGetClientDetail',{key:randomUUID()}).error,'AUTH');
+  assert.equal(call('staffGetClientDetail',{staffId:'unknown'}).error,'AUTH');
   assert.equal(call('staffGetClientDetail').client.address,'架空住所');
 });
 test('M-09 東京の日付境界と終日の排他的な終了日',()=>{
@@ -619,4 +620,19 @@ test('R3-H-01 登録管理の各識別子で特定した不完全な予定を全
     verify({},true);
     tables.登録管理.pop();
   }
+});
+
+test('名前選択: staffListStaff は有効職員の staffId と staffName のみ返し、無効・期限切れ・権限なしを除外',()=>{
+  const {call,auth,props}=setup();
+  auth[1][4]=''; // keyHash 空でも利用可
+  auth[2][5]='FALSE'; // s1 無効
+  const listed = call('staffListStaff');
+  assert.deepEqual(listed,{staff:[{staffId:'s0',staffName:'職員A'}]});
+  assert.deepEqual(Object.keys(listed.staff[0]).sort(),['staffId','staffName']);
+  assert.equal(call('staffWhoami',{staffId:'s0'}).staffName,'職員A');
+  assert.equal(call('staffWhoami',{staffId:'s1'}).error,'AUTH');
+  assert.equal(call('staffWhoami',{staffId:'unknown'}).error,'AUTH');
+  assert.equal(call('staffListStaff',{staffId:'s0'}).error,'FORBIDDEN');
+  props.STAFF_SCHEDULE_ENABLED='false';
+  assert.equal(call('staffListStaff').error,'STOPPED');
 });

@@ -60,7 +60,7 @@ function staffDispatch_(envelope) {
   check(secret && envelope.credential === secret,'AUTH');
   check(props.getProperty('STAFF_SCHEDULE_ENABLED') === 'true','STOPPED');
   check(['prod','test'].includes(env) && envelope.env === env && p.env === env,'ENV');
-  const allowed = ['env','action','key','query','submissionId','clientId','workType','date',
+  const allowed = ['env','action','staffId','query','submissionId','clientId','workType','date',
     'start','end','placeType','place','placeSource','area','details','confirmation'];
   check(Object.keys(p).every(k => allowed.includes(k)),'FORBIDDEN');
   const book = SpreadsheetApp.openById(props.getProperty('STAFF_SCHEDULE_SHEET_ID'));
@@ -70,6 +70,10 @@ function staffDispatch_(envelope) {
     try { return fn(); } finally { lock.releaseLock(); }
   };
   const {action,submissionId} = p;
+  if (action === 'staffListStaff') {
+    check(Object.keys(p).every(k => k === 'env' || k === 'action'),'FORBIDDEN');
+    return {staff:staffListStaff_(book,env,props)};
+  }
   const schedule = ['staffCheckSchedule','staffRegisterSchedule'].includes(action);
   if (schedule || ['staffSubmissionStatus','staffCancelSchedule'].includes(action)) {
     check(typeof submissionId === 'string' &&

@@ -6,10 +6,12 @@ const crypto = require('node:crypto');
 const setup = require('./mock');
 
 // Minimal DOM for executing the actual UI handlers against both GAS entry points.
+const pendingKey = s => Object.keys(s).find(k=>!k.includes('.lastStaff.'));
+const pendingValues = s => Object.entries(s).filter(([k])=>!k.includes('.lastStaff.')).map(([,v])=>v);
 function openForm(gas, storage, options={}) {
   function element() {
     return {value:'',parentElement:{},children:[],dataset:{},append(child){this.children.push(child);},
-      add(child){this.append(child);},replaceChildren(){this.children=[];}};
+      add(child){this.append(child);},replaceChildren(...items){this.children=[...items];}};
   }
   const html = fs.readFileSync('staff-schedule/index.html','utf8');
   const nodes = Object.fromEntries(Array.from(html.matchAll(/ id="(\w+)"/g),m=>[m[1],element()]));
@@ -18,7 +20,7 @@ function openForm(gas, storage, options={}) {
     window:{navigator:options.navigator,STAFF_SCHEDULE_CONFIG:{env:'test',endpoint,allowedHosts:['example.invalid'],...options.config},scrollTo(){}},
     document:{getElementById:id=>nodes[id],createElement:element,
       querySelectorAll:()=>[...nodes.fields.children,...nodes.extra.children].map(label=>label.children[0])},
-    Option:function(){},crypto,AbortSignal,setTimeout,clearTimeout,location:{reload(){}},confirm:()=>true,
+    Option:function(text,value){return {text,value:value===undefined?text:value};},crypto,AbortSignal,setTimeout,clearTimeout,location:{reload(){}},confirm:()=>true,
     localStorage:{getItem:k=>storage[k],setItem:(k,v)=>storage[k]=v},
     fetch:async(url,opts)=>{
       if(options.before) options.before(JSON.parse(opts.body));
@@ -35,10 +37,9 @@ function openForm(gas, storage, options={}) {
 test('本人確認→台帳選択→勤務外警告→確定→再読み込み後の照会と取消',async()=>{
   const gas=setup(),storage={};
   const ui=openForm(gas,storage);
-  ui.key.value=gas.keys[0];
+  ui.staffSelect.value='s0';
   await ui.auth.onclick();
-  assert.equal(ui.key.value,'');
-  assert.equal(ui.workspace.hidden,false);
+    assert.equal(ui.workspace.hidden,false);
   ui.query.value='利用者';
   await ui.search.onclick();
   await ui.results.children[0].onclick();
@@ -63,9 +64,10 @@ test('本人確認→台帳選択→勤務外警告→確定→再読み込み�
   await submit();
   assert.equal(gas.events.length,1);
   assert.equal(ui.done.hidden,false);
-  assert.deepEqual(Object.values(storage),['[]']);
+  assert.equal(storage['staffSchedule.lastStaff.test'],'s0');
+  assert.deepEqual(Object.entries(storage).filter(([k])=>!k.includes('.lastStaff.')).map(([,v])=>v),['[]']);
   const again=openForm(gas,storage);
-  again.key.value=gas.keys[0];
+  again.staffSelect.value='s0';
   await again.auth.onclick();
   await again.status.onclick();
   assert.match(again.state.textContent,/Google カレンダー/);
@@ -77,7 +79,7 @@ test('本人確認→台帳選択→勤務外警告→確定→再読み込み�
 
 async function prepare(gas,storage={},options={}) {
   const ui=openForm(gas,storage,options);
-  ui.key.value=gas.keys[0];
+  ui.staffSelect.value='s0';
   await ui.auth.onclick();
   ui.query.value='利用者';
   await ui.search.onclick();
@@ -128,7 +130,7 @@ test('H-05 通信断2件を本人別に保持し再読み込み後も同内容�
     assert.match(ui.notice.textContent,/再登録せず/);
   }
   ui.exit.onclick();
-  const entries=JSON.parse(Object.values(storage)[0]);
+  const entries=JSON.parse(pendingValues(storage)[0]);
   assert.equal(entries.length,2);
   for(const [content,id] of entries) {
     assert.match(content,/^[a-f0-9]{64}$/);
@@ -137,7 +139,7 @@ test('H-05 通信断2件を本人別に保持し再読み込み後も同内容�
   for(const value of [gas.keys[0],'架空住所','利用者A','demo','2027-01-15'])
     assert.ok(!JSON.stringify(storage).includes(value));
   const other=openForm(gas,storage);
-  other.key.value=gas.keys[1];
+  other.staffSelect.value='s1';
   await other.auth.onclick();
   assert.equal(other.history.children.length,0);
   const again=await prepare(gas,storage,options);
@@ -154,15 +156,15 @@ test('H-05 登録応答喪失後に別端末から照会し元端末でも解消
   await submit(ui);
   ui.exit.onclick();
   const other=openForm(gas,{});
-  other.key.value=gas.keys[0];
+  other.staffSelect.value='s0';
   await other.auth.onclick();
   await other.history.children[0].onclick();
   assert.match(other.state.textContent,/登録済み/);
   const again=openForm(gas,storage);
-  again.key.value=gas.keys[0];
+  again.staffSelect.value='s0';
   await again.auth.onclick();
   await again.status.onclick();
-  assert.deepEqual(Object.values(storage),['[]']);
+  assert.deepEqual(pendingValues(storage),['[]']);
   assert.equal(gas.events.length,1);
 });
 test('H-06 画面設定が不正な場合は送信前に停止',async()=>{
@@ -172,6 +174,7 @@ test('H-06 画面設定が不正な場合は送信前に停止',async()=>{
       ...[url+'?',url+'#',url+'@other',url+'.other',url.replace('https','http')].map(endpoint=>({endpoint}))]) {
     const ui=openForm(gas,{}, {config,before:()=>sent++});
     assert.ok(ui.controls.disabled);
+    ui.staffSelect.value='s0';
     await ui.auth.onclick();
     assert.match(ui.notice.textContent,/設定/);
   }
@@ -259,7 +262,7 @@ for(const [type,field] of [['自宅','address'],['施設','facility']]){
 
 test('R2-M-05 ブラウザで未許可ホストの応答を拒否',async()=>{
   const gas=setup(),ui=openForm(gas,{}, {responseUrl:'https://example.invalid.other/result'});
-  ui.key.value=gas.keys[0];
+  ui.staffSelect.value='s0';
   await ui.auth.onclick();
   assert.notEqual(ui.workspace.hidden,false);
   assert.match(ui.notice.textContent,/結果を確認できません/);
@@ -281,7 +284,7 @@ test('R3-M-01 応答専用ホストへの初回POSTと不正なモードは送�
   for(const config of [{allowedHosts:['relay.invalid'],allowedRedirectHosts:['example.invalid']},
       {redirectMode:'manual'}]){
     const ui=openForm(gas,{}, {config,before:()=>sent++});
-    ui.key.value=gas.keys[0];
+    ui.staffSelect.value='s0';
     await ui.auth.onclick();
     assert.match(ui.notice.textContent,/設定/);
   }
@@ -298,7 +301,7 @@ test('R3-M-01 転送時のみ応答専用ホストを許可しHTTPSと完全一�
     [true,`https://example.invalid-result.invalid.other/result`,false]
   ]){
     const gas=setup(),ui=openForm(gas,{}, {redirected,responseUrl,config:{allowedRedirectHosts:[host]}});
-    ui.key.value=gas.keys[0];
+    ui.staffSelect.value='s0';
     await ui.auth.onclick();
     assert.equal(ui.workspace.hidden===false,accepted,responseUrl);
     if(!accepted) assert.match(ui.notice.textContent,/結果を確認できません/);
@@ -309,12 +312,13 @@ test('R3-M-01 fetchに既定のfollowを渡し、errorなら転送先への送�
   for(const config of [{},{redirectMode:'error'}]){
     const gas=setup(),requests=[];
     const ui=openForm(gas,{}, {config,globals:{fetch:async(url,opts)=>{
+      if(JSON.parse(opts.body).action==='staffListStaff') return {ok:true,url,json:async()=>({staff:[{staffId:'s0',staffName:'職員A'}]})};
       requests.push(opts.redirect);
       if(opts.redirect==='error') throw new TypeError('redirect');
       requests.push('redirected');
       throw new Error();
     }}});
-    ui.key.value=gas.keys[0];
+    ui.staffSelect.value='s0';
     await ui.auth.onclick();
     assert.deepEqual(requests,config.redirectMode ? ['error'] : ['follow','redirected']);
     assert.match(ui.notice.textContent,/結果を確認できません/);
@@ -345,7 +349,7 @@ test('NG1 オフライン送信→再読込→記録なし→同じ内容を新�
   assert.equal(ui.submission.value,id);
   await ui.history.children[0].children[0].onclick();
   assert.match(ui.notice.textContent,/登録記録が見つかりません/);
-  assert.deepEqual(Object.values(storage),['[]']);
+  assert.deepEqual(pendingValues(storage),['[]']);
   assert.equal(ui.history.children.length,0);
   assert.equal(gas.events.length,0);
   await submit(ui);
@@ -353,7 +357,7 @@ test('NG1 オフライン送信→再読込→記録なし→同じ内容を新�
   assert.notEqual(ui.submission.value,id);
   assert.match(ui.state.textContent,/登録済み/);
   assert.equal(gas.events.length,1);
-  assert.deepEqual(Object.values(storage),['[]']);
+  assert.deepEqual(pendingValues(storage),['[]']);
 });
 
 for(const [label,response] of [
@@ -395,9 +399,9 @@ for(const [label,response] of [
 test('NG1 破棄をキャンセルすると保持し、承認時は選んだ1件だけを通信せず破棄',async()=>{
   const gas=setup(),storage={};
   const id=await offlineSubmission(gas,storage);
-  const first=JSON.parse(Object.values(storage)[0])[0];
+  const first=JSON.parse(pendingValues(storage)[0])[0];
   const second=['a'.repeat(64),crypto.randomUUID()];
-  storage[Object.keys(storage)[0]]=JSON.stringify([first,second]);
+  storage[pendingKey(storage)]=JSON.stringify([first,second]);
   let accept=false,message,calls=0;
   const ui=await prepare(gas,storage,{before:()=>calls++,globals:{confirm:text=>{message=text;return accept;}}});
   const discard=ui.history.children[0].children[1];
@@ -408,12 +412,12 @@ test('NG1 破棄をキャンセルすると保持し、承認時は選んだ1件
   assert.match(message,/ブラウザ/);
   assert.match(message,/カレンダーやサーバーの予定は削除されません/);
   assert.match(message,/二重登録/);
-  assert.deepEqual(JSON.parse(Object.values(storage)[0]),[first,second]);
+  assert.deepEqual(JSON.parse(pendingValues(storage)[0]),[first,second]);
   assert.equal(ui.submission.value,id);
   accept=true;
   await discard.onclick();
   assert.equal(calls,0);
-  assert.deepEqual(JSON.parse(Object.values(storage)[0]),[second]);
+  assert.deepEqual(JSON.parse(pendingValues(storage)[0]),[second]);
   assert.equal(ui.history.children.length,1);
   assert.equal(ui.submission.value,second[1]);
   await submit(ui);
@@ -429,7 +433,7 @@ for(const action of ['記録なし','手動破棄']) {
     const second=await prepare(gas,storage,{before:p=>{
       if(p.action==='staffRegisterSchedule') throw new Error('offline');
     }});
-    const entries=()=>JSON.parse(Object.values(storage)[0]);
+    const entries=()=>JSON.parse(pendingValues(storage)[0]);
     second.date.value='2027-01-16';
     await submit(second);
     await submit(second);
@@ -471,14 +475,14 @@ test('登録応答が戻るまでに別タブが同じ内容を新しいIDに差
   const gas=setup(),storage={},replacement=crypto.randomUUID();
   const ui=await prepare(gas,storage,{after:p=>{
     if(p.action!=='staffRegisterSchedule') return;
-    const key=Object.keys(storage)[0];
+    const key=pendingKey(storage);
     const [[content]]=JSON.parse(storage[key]);
     storage[key]=JSON.stringify([[content,replacement]]);
   }});
   await submit(ui);
   await submit(ui);
   assert.match(ui.state.textContent,/登録済み/);
-  assert.equal(JSON.parse(Object.values(storage)[0])[0][1],replacement);
+  assert.equal(JSON.parse(pendingValues(storage)[0])[0][1],replacement);
 });
 
 test('Web Locksで2タブの同時確定を直列化し同じ内容の登録は1回だけ試行する',async()=>{
@@ -507,7 +511,7 @@ test('Web Locksで2タブの同時確定を直列化し同じ内容の登録は1
   assert.equal(names.size,1);
   assert.equal(attempts,1);
   assert.equal(a.submission.value,b.submission.value);
-  assert.equal(JSON.parse(Object.values(storage)[0])[0][1],a.submission.value);
+  assert.equal(JSON.parse(pendingValues(storage)[0])[0][1],a.submission.value);
 });
 
 test('照会で4桁の連番を含む正しい受付番号なら解決する',async()=>{
@@ -517,7 +521,7 @@ test('照会で4桁の連番を含む正しい受付番号なら解決する',as
   gas.ctx.staffRelayPost_=()=>JSON.stringify({submissionId,status:'REGISTERED',receiptNo:'STF-20270115-1000'});
   await ui.status.onclick();
   assert.match(ui.state.textContent,/登録済み/);
-  assert.deepEqual(Object.values(storage),['[]']);
+  assert.deepEqual(pendingValues(storage),['[]']);
 });
 
 test('保存領域の読み取り復旧後もタブ内の送信を記録なし確定まで保持する',async()=>{
@@ -570,7 +574,7 @@ for(const [label,patch] of [
   await submit(ui);
   assert.match(ui.notice.textContent,/結果を確認できません/);
   assert.notEqual(ui.submission.value,first);
-  assert.deepEqual(JSON.parse(Object.values(storage)[0]).map(pair=>pair[1]),[first,ui.submission.value]);
+  assert.deepEqual(JSON.parse(pendingValues(storage)[0]).map(pair=>pair[1]),[first,ui.submission.value]);
 });
 
 for(const status of ['FAILED','PROCESSING']) {
@@ -582,10 +586,10 @@ for(const status of ['FAILED','PROCESSING']) {
     gas.ctx.staffRelayPost_=()=>JSON.stringify({submissionId,status,receiptNo:'STF-20270115-001'});
     await submit(ui);
     assert.equal(ui.submission.value,submissionId);
-    assert.equal(JSON.parse(Object.values(storage)[0])[0][1],submissionId);
+    assert.equal(JSON.parse(pendingValues(storage)[0])[0][1],submissionId);
     gas.ctx.staffRelayPost_=relay;
     await ui.status.onclick();
-    assert.deepEqual(Object.values(storage),['[]']);
+    assert.deepEqual(pendingValues(storage),['[]']);
   });
 }
 
@@ -608,10 +612,10 @@ for(const status of ['REGISTERED','CANCELLED']) {
     assert.equal(discard.textContent,'確認して破棄する');
     await discard.onclick();
     assert.match(message,/二重登録/);
-    assert.equal(JSON.parse(Object.values(storage)[0])[0][1],submissionId);
+    assert.equal(JSON.parse(pendingValues(storage)[0])[0][1],submissionId);
     accept=true;
     await discard.onclick();
-    assert.deepEqual(Object.values(storage),['[]']);
+    assert.deepEqual(pendingValues(storage),['[]']);
     assert.equal(ui.history.children.length,1);
     assert.equal(typeof ui.history.children[0].onclick,'function');
   });
@@ -625,7 +629,7 @@ for(const [label,raw] of [
   const first=await prepare(gas,storage);
   await submit(first);
   await submit(first);
-  const key=Object.keys(storage)[0];
+  const key=pendingKey(storage);
   storage[key]=raw;
   let attempts=0;
   const ui=await prepare(gas,storage,{before:p=>{if(p.action==='staffRegisterSchedule') attempts++;}});
@@ -657,10 +661,10 @@ test('読み取り復旧時に別タブが同じ内容を保存済みなら両�
   const other=await offlineSubmission(gas,storage);
   await submit(ui);
   assert.equal(ui.history.children.length,2);
-  assert.equal(JSON.parse(Object.values(storage)[0])[0][1],other);
+  assert.equal(JSON.parse(pendingValues(storage)[0])[0][1],other);
   await ui.status.onclick();
   assert.equal(ui.submission.value,local);
-  assert.equal(JSON.parse(Object.values(storage)[0])[0][1],local);
+  assert.equal(JSON.parse(pendingValues(storage)[0])[0][1],local);
   await submit(ui);
   assert.match(ui.notice.textContent,/再登録せず/);
 });
@@ -674,7 +678,7 @@ test('確定登録の識別子が一致しても受付番号が不正なら再�
     status:'REGISTERED',receiptNo:'STF-20270230-001'});
   await submit(ui);
   assert.match(ui.notice.textContent,/結果を確認できません/);
-  assert.equal(JSON.parse(Object.values(storage)[0])[0][1],ui.submission.value);
+  assert.equal(JSON.parse(pendingValues(storage)[0])[0][1],ui.submission.value);
   gas.ctx.staffRelayPost_=relay;
   await submit(ui);
   assert.match(ui.notice.textContent,/再登録せず/);
@@ -685,21 +689,50 @@ test('内容確認後に保存データが破損した場合も確定登録せ�
   const ui=await prepare(gas,storage);
   await submit(ui);
   const owner=JSON.parse(gas.ctx.staffRelayPost_({postData:{contents:JSON.stringify({
-    action:'staffWhoami',env:'test',key:gas.keys[0]
+    action:'staffWhoami',env:'test',staffId:'s0'
   })}})).owner;
   storage['staffSchedule.test.'+owner]='{';
   await submit(ui);
   assert.equal(ui.submit.disabled,true);
   assert.match(ui.notice.textContent,/破損/);
   assert.equal(gas.events.length,0);
-  assert.deepEqual(Object.values(storage),['{']);
+  assert.equal(storage['staffSchedule.test.'+owner],'{');
 });
 
 test('prod 未設定・未知の環境はテスト接続先を継承せず CONFIG で停止',()=>{
-  for(const env of ['prod','unknown','constructor']){
+  for(const env of ['unknown','constructor']){
     const ui=openForm(setup(),{}, {globals:{window:{STAFF_SCHEDULE_ENV:env,
       STAFF_SCHEDULE_CONFIG:{env:'test',endpoint:'https://example.invalid',allowedHosts:['example.invalid']}}}});
     assert.equal(ui.controls.disabled,true);
     assert.match(ui.notice.textContent,/設定を管理者/);
   }
+});
+
+test('名前選択UI: 一覧取得・前回選択の復元・登録前の職員名確認ダイアログ',async()=>{
+  const gas=setup(),storage={'staffSchedule.lastStaff.test':'s1'};
+  let confirmMsg='',allowConfirm=false;
+  const ui=openForm(gas,storage,{globals:{confirm:msg=>{confirmMsg=msg;return allowConfirm;}}});
+  await new Promise(r=>setImmediate(r));
+  assert.equal(ui.staffSelect.children.length,3); // 選択してください + s0 + s1
+  assert.equal(ui.staffSelect.value,'s1');
+  assert.equal(ui.auth.disabled,false);
+  await ui.auth.onclick();
+  assert.equal(ui.staff.textContent,'職員A さん');
+  ui.query.value='利用者';
+  await ui.search.onclick();
+  await ui.results.children[0].onclick();
+  ui.work.value='訪問';
+  ui.work.onchange();
+  ui.date.value='2027-01-15';
+  ui.start.value='10:00';
+  ui.start.oninput();
+  await submit(ui);
+  assert.match(ui.preview.textContent,/担当：職員A/);
+  await submit(ui); // confirm returns false -> no registration
+  assert.match(confirmMsg,/職員A さんとしてこの予定を登録しますか/);
+  assert.equal(gas.events.length,0);
+  allowConfirm=true;
+  await submit(ui); // confirm returns true -> registers on s1's calendar (mock1)
+  assert.equal(gas.events.length,1);
+  assert.equal(gas.events[0].cal,'mock1');
 });

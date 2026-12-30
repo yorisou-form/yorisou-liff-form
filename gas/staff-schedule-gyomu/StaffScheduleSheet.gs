@@ -30,12 +30,39 @@ function staffDigest_(value) {
     .map(b => (b & 255).toString(16).padStart(2,'0')).join('');
 }
 
+function staffTestAllowList_(props, name) {
+  const check = StaffSchedule.requireValue;
+  let ids;
+  try { ids = JSON.parse(props.getProperty(name) || '[]'); } catch (_) { check(false,'CONFIG'); }
+  check(Array.isArray(ids) && ids.length && ids.every(i => typeof i === 'string' && i.trim() === i && i),'CONFIG');
+  return ids;
+}
+
+function staffListStaff_(book, env, props) {
+  const rows = staffTable_(book,'職員認証管理',env).rows;
+  const allowCal = env === 'test' ? staffTestAllowList_(props,'STAFF_TEST_ALLOWED_CALENDAR_IDS') : null;
+  const allowStaff = env === 'test' ? staffTestAllowList_(props,'STAFF_TEST_ALLOWED_STAFF_IDS') : null;
+  const now = Date.now();
+  return rows.filter(s => {
+    if (s.enabled !== 'TRUE' || s.canRegister !== 'TRUE') return false;
+    if (!/(?:Z|[+-]\d\d:\d\d)$/.test(s.expiresAt) || !(Date.parse(s.expiresAt) > now)) return false;
+    if (!s.staffId.trim() || !s.staffName.trim() || !s.calendarId.trim()) return false;
+    if (rows.filter(r => r.staffId.trim() === s.staffId.trim() ||
+      r.calendarId.trim().toLowerCase() === s.calendarId.trim().toLowerCase()).length !== 1) return false;
+    if (!/^[0-6](,[0-6])*$/.test(s.weekdays)) return false;
+    try {
+      if (!(StaffSchedule.minutes(s.workEnd) > StaffSchedule.minutes(s.workStart))) return false;
+    } catch (_) { return false; }
+    if (env === 'test' && (!allowCal.includes(s.calendarId) || !allowStaff.includes(s.staffId))) return false;
+    return true;
+  }).map(s => ({staffId:s.staffId.trim(),staffName:s.staffName.trim()}));
+}
+
 function staffAuthenticate_(book, p, props) {
   const check = StaffSchedule.requireValue;
-  check(typeof p.key === 'string' && p.key.length >= 32 && p.key.length <= 256,'AUTH');
+  check(typeof p.staffId === 'string' && p.staffId.trim() && p.staffId.trim() === p.staffId && p.staffId.length <= 64,'AUTH');
   const rows = staffTable_(book,'職員認証管理',p.env).rows;
-  const hash = staffDigest_(p.key);
-  const matches = rows.filter(r => r.keyHash === hash);
+  const matches = rows.filter(r => r.staffId.trim() === p.staffId);
   check(matches.length === 1,'AUTH');
   const s = matches[0];
   check(s.enabled === 'TRUE' && s.canRegister === 'TRUE' && /(?:Z|[+-]\d\d:\d\d)$/.test(s.expiresAt)
@@ -48,9 +75,7 @@ function staffAuthenticate_(book, p, props) {
   if (p.env === 'test') {
     for (const [name,id] of [['STAFF_TEST_ALLOWED_CALENDAR_IDS',s.calendarId],
                              ['STAFF_TEST_ALLOWED_STAFF_IDS',s.staffId]]) {
-      let ids;
-      try { ids = JSON.parse(props.getProperty(name) || '[]'); } catch (_) { check(false,'CONFIG'); }
-      check(Array.isArray(ids) && ids.length && ids.every(i => typeof i === 'string' && i.trim() === i && i),'CONFIG');
+      const ids = staffTestAllowList_(props,name);
       check(ids.includes(id),'ENV');
     }
   }

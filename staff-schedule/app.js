@@ -10,12 +10,12 @@
   const validId = id => typeof id === 'string' &&
     /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id);
   const storageWarning = '保存データが破損しています。新規登録を停止しました。履歴を照会し、管理者にご連絡ください。';
-  let key, client, confirmed, busy;
+  let staffId, staffName, client, confirmed, busy;
   const messages = {
     CHANGED:'確認後に内容が変わりました。登録内容をもう一度確認してください。',
     MISMATCH:'受付記録と予定が一致しません。再登録せず管理者にご連絡ください。',
     BROWSER:'安全な送信識別子を作成できません。ブラウザを更新してください。',
-    AUTH:'個別キー、利用期限、権限をご確認ください。', STOPPED:'現在は利用停止中です。',
+    AUTH:'選択した職員は現在利用できません。管理者にご確認ください。', STOPPED:'現在は利用停止中です。',
     RATE:'回数制限に達しました。1分後にお試しください。', CLIENT:'台帳から利用者を選び直してください。',
     OVERLAP:'予定が重なっています。日時を変更してください。', PLACE:'場所を入力してください。',
     TIME:'同じ日の開始より後の終了時刻を指定してください。', DETAIL:'業務の必須項目を入力してください。',
@@ -58,7 +58,7 @@
         // 307/308 で本文を再送させないため、初回 POST は 302 のみ返す信頼済みホスト1点に限定し、
         // 転送不要のプロキシでは error で追跡自体を禁止する。
         const response = await fetch(cfg.endpoint,{method:'POST',credentials:'omit',cache:'no-store',redirect:redirectMode,
-          body:JSON.stringify({...data,key,action,env:cfg.env}),signal});
+          body:JSON.stringify({...data,...(staffId ? {staffId} : {}),action,env:cfg.env}),signal});
         const target = /^https:\/\/([a-z0-9.-]+)(?:[/?][^\\\s#]*)?$/i.exec(response.url);
         if (!response.ok || !target || (response.redirected && redirectMode === 'error')) throw new Error();
         if (!allowed(cfg.allowedHosts,target[1]) &&
@@ -308,20 +308,52 @@
     if (!await release(submissionId)) return notice(corrupt ? storageWarning : messages.NOT_FOUND);
     notice(messages.NOT_FOUND+'内容を再確認して登録できます。');
   });
+  const lastStaffKey = () => 'staffSchedule.lastStaff.'+cfg.env;
+  async function loadStaffList() {
+    const sel = $('staffSelect');
+    sel.disabled = true;
+    $('auth').disabled = true;
+    try {
+      const {staff} = await api('staffListStaff');
+      const prev = sel.value;
+      sel.replaceChildren(new Option('選択してください',''));
+      for (const s of staff || []) sel.add(new Option(s.staffName,s.staffId));
+      let saved = '';
+      try { saved = localStorage.getItem(lastStaffKey()) || ''; } catch (_) {}
+      const pick = prev || saved;
+      if (pick && (staff || []).some(s => s.staffId === pick)) sel.value = pick;
+      if (!(staff || []).length) notice('利用可能な職員が登録されていません。管理者にご確認ください。');
+    } catch (e) {
+      if (!staffId) notice(messages[e.scheduleCode] || unknown);
+    } finally {
+      sel.disabled = false;
+      $('auth').disabled = !sel.value;
+    }
+  }
+  $('staffSelect').onchange = () => { $('auth').disabled = !$('staffSelect').value; };
   $('auth').onclick = () => run(async () => {
-    key = $('key').value;
-    $('key').value = '';
-    const me = await api('staffWhoami');
-    storage = 'staffSchedule.'+cfg.env+'.'+me.owner;
-    recent = (await api('staffListMySubmissions')).submissions;
-    await withPending();
-    $('staff').textContent = me.staffName+' さん';
-    $('workspace').hidden = false;
-    $('login').hidden = true;
-    $('submission').value = pendingIds().values().next().value || recent[0]?.submissionId || '';
-    $('recovery').open = corrupt || pendingIds().size > 0 || recent.some(r => ['FAILED','PROCESSING'].includes(r.status));
+    const chosen = $('staffSelect').value;
+    if (!chosen) return notice('自分の名前を選択してください。');
+    staffId = chosen;
+    try {
+      const me = await api('staffWhoami');
+      staffName = me.staffName;
+      try { localStorage.setItem(lastStaffKey(),staffId); } catch (_) {}
+      storage = 'staffSchedule.'+cfg.env+'.'+me.owner;
+      recent = (await api('staffListMySubmissions')).submissions;
+      await withPending();
+      $('staff').textContent = me.staffName+' さん';
+      $('workspace').hidden = false;
+      $('login').hidden = true;
+      $('submission').value = pendingIds().values().next().value || recent[0]?.submissionId || '';
+      $('recovery').open = corrupt || pendingIds().size > 0 || recent.some(r => ['FAILED','PROCESSING'].includes(r.status));
+    } catch (err) {
+      staffId = '';
+      staffName = '';
+      throw err;
+    }
   });
-  $('exit').onclick = () => { key = ''; location.reload(); };
+  $('exit').onclick = () => { staffId = ''; staffName = ''; location.reload(); };
   $('query').oninput = () => {
     client = null;
     $('client').textContent = '';
@@ -364,7 +396,7 @@
         const {summary,contentId,confirmation} = result;
         await withPending();
         if (blockPending(contentId)) return;
-        $('preview').textContent = [summary.title,summary.location,
+        $('preview').textContent = ['担当：'+staffName,summary.title,summary.location,
           summary.start.slice(0,16).replace('T',' ')+' 〜 '+summary.end.slice(11,16)+'（日本時間）',
           summary.message].filter(Boolean).join('\n');
         confirmed = {submissionId,contentId,confirmation,data};
@@ -372,6 +404,7 @@
         notice(result.message || '重複はありません。内容をご確認ください。');
         return;
       }
+      if (!confirm(staffName+' さんとしてこの予定を登録しますか？\n'+$('preview').textContent)) return;
       const {submissionId,contentId,confirmation} = confirmed;
       confirmed = null;
       $('submit').textContent = '登録内容を確認';
@@ -433,5 +466,7 @@
   if (!configured()) {
     $('controls').disabled = true;
     notice(messages.CONFIG);
+  } else {
+    loadStaffList();
   }
 })();

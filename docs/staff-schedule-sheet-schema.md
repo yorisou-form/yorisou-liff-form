@@ -14,7 +14,7 @@ env staffId staffName calendarId keyHash enabled expiresAt canRegister weekdays 
 |staffId|職員マスタの一意で不変な文字列。先頭ゼロを保持し、再利用しない|
 |staffName|本人表示と依頼元に使う氏名。同姓同名可|
 |calendarId|本人専用の書き込み先。共有先や他行との重複不可|
-|keyHash|個別キーのUTF-8バイト列のSHA-256、小文字16進64桁。重複不可|
+|keyHash|（名前選択方式では未使用。列構成の互換維持のため残置。空欄でも可）|
 |enabled|有効時のみ TRUE|
 |expiresAt|タイムゾーン付きISO 8601日時。この時刻以降は無効|
 |canRegister|本人登録・検索・照会・取消を許可する場合のみ TRUE|
