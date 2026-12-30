@@ -16,9 +16,12 @@ button:disabled { opacity:.55 }
 .danger { background:#9d3636 }
 .row { display:flex; gap:8px; align-items:center }
 .row>* { flex:1; min-width:0 }
-#presets { flex-wrap:wrap }
-#presets button { min-width:56px; padding:6px }
+#presets { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px }
+#presets button { width:100%; min-width:0; padding:6px 0; font-size:13px; letter-spacing:0; white-space:nowrap; text-align:center }
 summary,a { color:#006960; cursor:pointer; font-weight:bold }
 #notice:not(:empty) { position:sticky; bottom:12px; padding:12px; background:#fff1cf; color:#733b00; border-radius:10px }
 p,output,strong { overflow-wrap:anywhere; white-space:pre-line }
 #history button { overflow-wrap:anywhere }
+
+label.check { display:flex; align-items:center; gap:8px }
+label.check input { width:auto; margin:0 }

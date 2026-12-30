@@ -6,8 +6,8 @@ const crypto = require('node:crypto');
 const setup = require('./mock');
 
 // Minimal DOM for executing the actual UI handlers against both GAS entry points.
-const pendingKey = s => Object.keys(s).find(k=>!k.includes('.lastStaff.'));
-const pendingValues = s => Object.entries(s).filter(([k])=>!k.includes('.lastStaff.')).map(([,v])=>v);
+const pendingKey = s => Object.keys(s).find(k=>!k.includes('.lastStaff.') && !k.includes('.cache.'));
+const pendingValues = s => Object.entries(s).filter(([k])=>!k.includes('.lastStaff.') && !k.includes('.cache.')).map(([,v])=>v);
 function openForm(gas, storage, options={}) {
   function element() {
     return {value:'',parentElement:{},children:[],dataset:{},append(child){this.children.push(child);},
@@ -65,7 +65,7 @@ test('本人確認→台帳選択→勤務外警告→確定→再読み込み�
   assert.equal(gas.events.length,1);
   assert.equal(ui.done.hidden,false);
   assert.equal(storage['staffSchedule.lastStaff.test'],'s0');
-  assert.deepEqual(Object.entries(storage).filter(([k])=>!k.includes('.lastStaff.')).map(([,v])=>v),['[]']);
+  assert.deepEqual(Object.entries(storage).filter(([k])=>!k.includes('.lastStaff.') && !k.includes('.cache.')).map(([,v])=>v),['[]']);
   const again=openForm(gas,storage);
   again.staffSelect.value='s0';
   await again.auth.onclick();
@@ -374,7 +374,7 @@ for(const [label,response] of [
 ]) test('NG1 照会が'+label+'なら未解決のまま再送を止める',async()=>{
   const gas=setup(),storage={};
   const id=await offlineSubmission(gas,storage);
-  const saved=JSON.stringify(storage);
+  const saved=JSON.stringify(Object.entries(storage).filter(([k])=>!k.includes('.cache.')));
   const relay=gas.ctx.staffRelayPost_;
   let attempts=0;
   gas.ctx.staffRelayPost_=e=>{
@@ -388,7 +388,7 @@ for(const [label,response] of [
   };
   const ui=await prepare(gas,storage);
   await ui.status.onclick();
-  assert.equal(JSON.stringify(storage),saved);
+  assert.equal(JSON.stringify(Object.entries(storage).filter(([k])=>!k.includes('.cache.'))),saved);
   assert.notEqual(ui.done.hidden,false);
   await submit(ui);
   await submit(ui);
@@ -462,12 +462,12 @@ for(const timing of ['内容確認前','確定直前']) {
     }});
     if(timing==='確定直前') await submit(ui);
     const id=await offlineSubmission(gas,storage);
-    const saved=JSON.stringify(storage);
+    const saved=JSON.stringify(Object.entries(storage).filter(([k])=>!k.includes('.cache.')));
     await submit(ui);
     assert.match(ui.notice.textContent,/再登録せず/);
     assert.equal(ui.submission.value,id);
     assert.equal(attempts,0);
-    assert.equal(JSON.stringify(storage),saved);
+    assert.equal(JSON.stringify(Object.entries(storage).filter(([k])=>!k.includes('.cache.'))),saved);
   });
 }
 

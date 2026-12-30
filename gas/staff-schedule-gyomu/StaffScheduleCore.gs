@@ -76,6 +76,7 @@ var StaffSchedule = (() => {
       : [...main.filter(k => k !== '内容'),'送り先'];
     const route = stops.map(k => fields[k]).filter(Boolean);
     const description = [
+      ...(fields['有償・無償'] === '無償' ? ['（無償対応）'] : []),
       '========== 入力エリア ==========',
       '依頼元：よりそう職員（'+clean(staff.staffName)+'様）',
       '利用者ID：'+clean(client.id), '用件：'+workType,

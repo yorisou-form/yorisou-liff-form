@@ -173,7 +173,7 @@
   }
   function inputData() {
     const details = {};
-    document.querySelectorAll('[data-field]').forEach(el => details[el.dataset.field] = el.value);
+    document.querySelectorAll('[data-field]').forEach(el => details[el.dataset.field] = el.type === 'checkbox' ? (el.checked ? '無償' : '') : el.value);
     return {clientId:client?.id,workType:$('work').value,date:$('date').value,
       start:$('start').value,end:$('end').value,placeType:$('placeType').value,
       place:$('place').value,area:$('area').value,details};
@@ -214,8 +214,9 @@
       $(id).replaceChildren();
       for (const name of labels) {
         const label = document.createElement('label'), input = document.createElement('input');
-        label.textContent = name;
+        label.textContent = name === '有償・無償' ? '無償' : name;
         input.required = id === 'fields';
+        if (name === '有償・無償') { input.type = 'checkbox'; label.className = 'check'; }
         input.maxLength = 500;
         input.dataset.field = name;
         if (name.endsWith('時間')) input.type = 'time';
@@ -309,22 +310,67 @@
     notice(messages.NOT_FOUND+'内容を再確認して登録できます。');
   });
   const lastStaffKey = () => 'staffSchedule.lastStaff.'+cfg.env;
+  // 端末内キャッシュ（表示を早くするためだけ。登録時の照合はサーバーが毎回行う）
+  const CACHE_TTL = 3*86400000;
+  const staffCacheKey = () => 'staffSchedule.cache.staff.'+cfg.env;
+  const clientCacheKey = () => 'staffSchedule.cache.clients.'+cfg.env;
+  function cacheRead(key) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      if (!data || typeof data.savedAt !== 'number' || Date.now() - data.savedAt > CACHE_TTL || Date.now() < data.savedAt - 86400000) {
+        try { (localStorage.removeItem ? localStorage.removeItem(key) : localStorage.setItem(key,'')); } catch (_) {}
+        return null;
+      }
+      return data;
+    } catch (_) { return null; }
+  }
+  function cacheWrite(key, data) {
+    try { localStorage.setItem(key, JSON.stringify({...data, savedAt:Date.now()})); } catch (_) {}
+  }
+  function clearListCaches() {
+    for (const key of [staffCacheKey(), clientCacheKey()]) {
+      try { (localStorage.removeItem ? localStorage.removeItem(key) : localStorage.setItem(key,'')); } catch (_) {}
+    }
+  }
+  const minimalStaff = list => (Array.isArray(list) ? list : [])
+    .filter(s => s && typeof s.staffId === 'string' && typeof s.staffName === 'string')
+    .map(s => ({staffId:s.staffId, staffName:s.staffName}));
+  const minimalClients = list => (Array.isArray(list) ? list : [])
+    .filter(c => c && typeof c.id === 'string' && typeof c.name === 'string')
+    .map(c => ({id:c.id, name:c.name, area:typeof c.area === 'string' ? c.area : ''}));
+  const queryKey = q => String(q || '').trim().replace(/\s+/g,' ');
+  function fillStaffSelect(staff) {
+    const sel = $('staffSelect');
+    const prev = sel.value;
+    sel.replaceChildren(new Option('選択してください',''));
+    for (const s of staff) sel.add(new Option(s.staffName,s.staffId));
+    let saved = '';
+    try { saved = localStorage.getItem(lastStaffKey()) || ''; } catch (_) {}
+    const pick = prev || saved;
+    if (pick && staff.some(s => s.staffId === pick)) sel.value = pick;
+  }
   async function loadStaffList() {
     const sel = $('staffSelect');
-    sel.disabled = true;
-    $('auth').disabled = true;
+    const cached = cacheRead(staffCacheKey());
+    const cachedStaff = cached ? minimalStaff(cached.staff) : [];
+    if (cachedStaff.length) {
+      fillStaffSelect(cachedStaff);
+      sel.disabled = false;
+      $('auth').disabled = !sel.value;
+    } else {
+      sel.disabled = true;
+      $('auth').disabled = true;
+    }
     try {
       const {staff} = await api('staffListStaff');
-      const prev = sel.value;
-      sel.replaceChildren(new Option('選択してください',''));
-      for (const s of staff || []) sel.add(new Option(s.staffName,s.staffId));
-      let saved = '';
-      try { saved = localStorage.getItem(lastStaffKey()) || ''; } catch (_) {}
-      const pick = prev || saved;
-      if (pick && (staff || []).some(s => s.staffId === pick)) sel.value = pick;
-      if (!(staff || []).length) notice('利用可能な職員が登録されていません。管理者にご確認ください。');
+      const fresh = minimalStaff(staff);
+      fillStaffSelect(fresh);
+      cacheWrite(staffCacheKey(), {staff:fresh});
+      if (!fresh.length) notice('利用可能な職員が登録されていません。管理者にご確認ください。');
     } catch (e) {
-      if (!staffId) notice(messages[e.scheduleCode] || unknown);
+      if (!staffId && !cachedStaff.length) notice(messages[e.scheduleCode] || unknown);
     } finally {
       sel.disabled = false;
       $('auth').disabled = !sel.value;
@@ -353,15 +399,14 @@
       throw err;
     }
   });
-  $('exit').onclick = () => { staffId = ''; staffName = ''; location.reload(); };
+  $('exit').onclick = () => { staffId = ''; staffName = ''; clearListCaches(); location.reload(); };
   $('query').oninput = () => {
     client = null;
     $('client').textContent = '';
     $('results').replaceChildren();
     place();
   };
-  $('search').onclick = () => run(async () => {
-    const {clients} = await api('staffSearchClients',{query:$('query').value});
+  function showClients(clients) {
     $('results').replaceChildren();
     if (!clients.length) notice('候補がありません。利用者台帳をご確認ください。');
     for (const c of clients) {
@@ -376,7 +421,40 @@
       });
       $('results').append(b);
     }
-  });
+  }
+  function cachedClients(q) {
+    const data = cacheRead(clientCacheKey());
+    const hit = data && data.items && data.items[q];
+    return hit && Array.isArray(hit.clients) ? minimalClients(hit.clients) : null;
+  }
+  function storeClients(q, clients) {
+    const data = cacheRead(clientCacheKey());
+    const items = data && data.items && typeof data.items === 'object' ? data.items : {};
+    items[q] = {clients:minimalClients(clients)};
+    const keys = Object.keys(items);
+    if (keys.length > 30) delete items[keys[0]];
+    cacheWrite(clientCacheKey(), {items});
+  }
+  $('search').onclick = () => {
+    const q = queryKey($('query').value);
+    const cached = q ? cachedClients(q) : null;
+    if (cached && cached.length) {
+      showClients(cached);
+      notice('');
+      const forStaff = staffId;
+      api('staffSearchClients',{query:$('query').value}).then(({clients}) => {
+        if (staffId !== forStaff || queryKey($('query').value) !== q || client) return;
+        storeClients(q, clients);
+        if ($('results').children.length) showClients(clients || []);
+      }).catch(() => {});
+      return;
+    }
+    return run(async () => {
+      const {clients} = await api('staffSearchClients',{query:$('query').value});
+      if (q) storeClients(q, clients);
+      showClients(clients || []);
+    });
+  };
   $('schedule').onsubmit = e => {
     e.preventDefault();
     return run(async () => {
@@ -445,7 +523,7 @@
     $('done').hidden = true;
   };
   for (const name of Object.keys(core.types)) $('work').add(new Option(name,name));
-  for (const n of [15,30,60,90,120,180]) {
+  for (const n of [30,60,90,120,180]) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'sub';
