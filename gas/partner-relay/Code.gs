@@ -202,6 +202,7 @@ function searchClientsSupabase_(q, tokens, props) {
 }
 
 function doPost(e) {
+  if (typeof staffRelayIsStaffPost_ === 'function' && staffRelayIsStaffPost_(e)) return staffRelayPost_(e);
   try {
     return handlePost_(e);
   } catch (err) {
