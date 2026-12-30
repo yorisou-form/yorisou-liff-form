@@ -33,7 +33,7 @@ test('NG2 テスト環境の公開関数から既存の除外確認を実行し�
   assert.ok(Array.isArray(ids));
   assert.deepEqual(logs,['分析除外の職員ID: '+JSON.stringify(ids)]);
   const post=()=>JSON.parse(ctx.staffDirectTestPost_({postData:{contents:JSON.stringify({
-    action:'staffWhoami',env:'test',key:keys[0]
+    action:'staffWhoami',env:'test',staffId:'s0'
   })}}));
   assert.ok(post().owner);
   props.STAFF_SCHEDULE_ENV='prod';

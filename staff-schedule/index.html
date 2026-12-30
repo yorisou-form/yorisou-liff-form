@@ -16,11 +16,11 @@
 <header><small>一般社団法人よりそう</small><h1>職員予定登録</h1></header>
 <fieldset id="controls">
 <section id="login">
-<label>職員個別キー<input id="key" type="password" autocomplete="off"></label>
-<button id="auth">本人確認</button>
+<label>自分の名前<select id="staffSelect"><option value="">読み込み中…</option></select></label>
+<button id="auth" disabled>この名前で開始</button>
 </section>
 <div id="workspace" hidden>
-<div class="row"><strong id="staff"></strong><button class="sub" id="exit">終了・認証解除</button></div>
+<div class="row"><strong id="staff"></strong><button class="sub" id="exit">名前を変更</button></div>
 <div id="editor">
 <section>
 <h2>1　利用者を選択</h2>

@@ -13,7 +13,7 @@ function staffRelayRequest_(body) {
   if (!['test','prod'].includes(c.env) || body.env !== c.env) return {error:'ENV'};
   const match = typeof c.url === 'string' && /^https:\/\/([a-z0-9.-]+)(?:\/[^?#\\\s]*)?$/i.exec(c.url);
   if (!c.credential || !match || !c.hosts.includes(match[1].toLowerCase())) { staffRelayNotify_('CONFIG'); return {error:'CONFIG'}; }
-  if (!['staffWhoami','staffSearchClients','staffCheckSchedule','staffRegisterSchedule',
+  if (!['staffListStaff','staffWhoami','staffSearchClients','staffCheckSchedule','staffRegisterSchedule',
         'staffGetClientDetail','staffListMySubmissions','staffSubmissionStatus','staffCancelSchedule'].includes(body.action)) return {error:'INVALID'};
   const options = {followRedirects:false,muteHttpExceptions:true};
   let response = UrlFetchApp.fetch(c.url, {
