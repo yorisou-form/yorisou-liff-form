@@ -23,5 +23,6 @@ summary,a { color:#006960; cursor:pointer; font-weight:bold }
 p,output,strong { overflow-wrap:anywhere; white-space:pre-line }
 #history button { overflow-wrap:anywhere }
 
+label[hidden] { display:none; }
 label.check { display:flex; align-items:center; gap:8px }
 label.check input { width:auto; margin:0 }

@@ -41,7 +41,9 @@
 <h2>3　場所と支援内容</h2>
 <label>場所の種類<select id="placeType"><option>自宅</option><option>施設</option><option>その他</option></select></label>
 <label>住所・施設名など<input id="place" required maxlength="500"></label>
-<label>支援先エリア（任意）<input id="area" maxlength="80"></label>
+<label>支援先エリア（任意）<select id="area"><option value="" selected>未選択</option><option value="門司区">門司区</option><option value="小倉北区">小倉北区</option><option value="小倉南区">小倉南区</option><option value="若松区">若松区</option><option value="八幡東区">八幡東区</option><option value="八幡西区">八幡西区</option><option value="戸畑区">戸畑区</option><option value="その他">その他</option></select></label>
+<label id="areaOtherRow" hidden>その他の支援先エリア（任意）<input id="areaOther" maxlength="80"></label>
+<label class="check"><input type="checkbox" id="unpaid" data-field="有償・無償" maxlength="500">無償</label>
 <div id="fields"></div>
 <details><summary>詳細・申し送り（任意）</summary><div id="extra"></div></details>
 </section>

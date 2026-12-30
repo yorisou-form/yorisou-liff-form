@@ -15,11 +15,17 @@ function openForm(gas, storage, options={}) {
   }
   const html = fs.readFileSync('staff-schedule/index.html','utf8');
   const nodes = Object.fromEntries(Array.from(html.matchAll(/ id="(\w+)"/g),m=>[m[1],element()]));
+  nodes.unpaid.type='checkbox';
+  nodes.unpaid.checked=false;
+  nodes.unpaid.dataset.field='有償・無償';
+  nodes.schedule.reset=()=>{
+    nodes.area.value='';nodes.areaOther.value='';nodes.unpaid.checked=false;
+  };
   const endpoint='https://example.invalid';
   const ctx=vm.createContext({
     window:{navigator:options.navigator,STAFF_SCHEDULE_CONFIG:{env:'test',endpoint,allowedHosts:['example.invalid'],...options.config},scrollTo(){}},
     document:{getElementById:id=>nodes[id],createElement:element,
-      querySelectorAll:()=>[...nodes.fields.children,...nodes.extra.children].map(label=>label.children[0])},
+      querySelectorAll:()=>[nodes.unpaid,...[...nodes.fields.children,...nodes.extra.children].map(label=>label.children[0])]},
     Option:function(text,value){return {text,value:value===undefined?text:value};},crypto,AbortSignal,setTimeout,clearTimeout,location:{reload(){}},confirm:()=>true,
     localStorage:{getItem:k=>storage[k],setItem:(k,v)=>storage[k]=v},
     fetch:async(url,opts)=>{
@@ -108,7 +114,9 @@ for (const final of ['自宅','施設','その他']) {
         ui.place.value='手入力';
         ui.schedule.oninput();
       }
-      assert.equal(ui.area.value,type==='自宅'?'架空区':'');
+      assert.equal(ui.area.value,'その他');
+      assert.equal(ui.areaOther.value,'架空区');
+      assert.equal(ui.areaOtherRow.hidden,false);
       assert.equal(ui.place.value,places[type]);
       assert.ok(ui.preview.textContent.includes(places[type]));
     }
@@ -735,4 +743,158 @@ test('名前選択UI: 一覧取得・前回選択の復元・登録前の職員�
   await submit(ui); // confirm returns true -> registers on s1's calendar (mock1)
   assert.equal(gas.events.length,1);
   assert.equal(gas.events[0].cal,'mock1');
+});
+
+
+// 支援先エリアのプルダウンと無償チェック
+const areaWards=['門司区','小倉北区','小倉南区','若松区','八幡東区','八幡西区','戸畑区'];
+async function areaForm(ledgerArea='戸畑区') {
+  const gas=setup(),sent=[];
+  Object.assign(gas.clients[0],{name:'テスト 花子',area:ledgerArea});
+  gas.clients.push({id:'demo2',name:'テスト 次郎',area:'若松区',address:'架空住所2'});
+  gas.clients.push({id:'demo3',name:'テスト 三郎',area:'',address:'架空住所3'});
+  const ui=openForm(gas,{}, {before:p=>{if(['staffCheckSchedule','staffRegisterSchedule'].includes(p.action))sent.push(p);}});
+  ui.staffSelect.value='s0';await ui.auth.onclick();
+  const pick=async id=>{
+    ui.query.value='テスト';ui.query.oninput();
+    await ui.search.onclick();
+    const target=ui.results.children.find(b=>b.textContent.endsWith('　'+id));
+    await target.onclick();
+  };
+  await pick('demo');
+  ui.work.value='訪問';ui.work.onchange();
+  ui.date.value='2027-01-15';ui.start.value='10:00';ui.start.oninput();
+  return {gas,sent,ui,pick};
+}
+
+test('画面：エリアは任意のプルダウンで、未選択・7区・その他の順',()=>{
+  const html=fs.readFileSync('staff-schedule/index.html','utf8');
+  const m=/<select id="area"([^>]*)>([\s\S]*?)<\/select>/.exec(html);
+  assert.ok(m);
+  assert.doesNotMatch(m[1],/required/);
+  const values=[...m[2].matchAll(/<option value="([^"]*)"/g)].map(x=>x[1]);
+  assert.deepEqual(values,['',...areaWards,'その他']);
+  assert.match(m[2],/<option value="" selected>未選択<\/option>/);
+  assert.match(html,/<label id="areaOtherRow" hidden>[^\n]*<input id="areaOther" maxlength="80"><\/label>/);
+  assert.doesNotMatch(/<input id="areaOther"[^>]*>/.exec(html)[0],/required/);
+  assert.match(fs.readFileSync('staff-schedule/styles.css','utf8'),/label\[hidden\]\s*\{\s*display:none/);
+});
+
+test('画面：無償は詳細の外で支援先エリアの直下に1つだけあり、初期値はオフ',async()=>{
+  const html=fs.readFileSync('staff-schedule/index.html','utf8');
+  const section=html.slice(html.indexOf('3　場所と支援内容'),html.indexOf('<section><output'));
+  const details=/<details>[\s\S]*?<\/details>/.exec(section)[0];
+  assert.doesNotMatch(details,/unpaid|有償・無償/);
+  assert.equal((html.match(/id="unpaid"/g)||[]).length,1);
+  assert.match(section,/<\/select><\/label>\s*<label id="areaOtherRow"[^\n]*\n<label class="check"><input type="checkbox" id="unpaid" data-field="有償・無償"[^>]*>無償<\/label>\s*<div id="fields">/);
+  assert.doesNotMatch(/<input type="checkbox" id="unpaid"[^>]*>/.exec(html)[0],/\bchecked\b/);
+  const {ui}=await areaForm();
+  for(const name of ['訪問','受診同行','その他']){
+    ui.work.value=name;ui.work.onchange();
+    assert.equal([...ui.fields.children,...ui.extra.children].filter(l=>l.children[0].dataset.field==='有償・無償').length,0);
+  }
+  assert.equal(ui.unpaid.checked,false);
+});
+
+for(const checked of [false,true]){
+  test('画面：移動した無償チェック '+(checked?'オン':'オフ')+' の送信内容は従来どおり',async()=>{
+    const {gas,sent,ui}=await areaForm();
+    ui.unpaid.checked=checked;ui.schedule.oninput();
+    await submit(ui);await submit(ui);
+    assert.equal(gas.events.length,1);
+    for(const p of sent){
+      if(checked)assert.equal(p.details['有償・無償'],'無償');
+      else assert.equal(Object.hasOwn(p.details,'有償・無償'),false);
+    }
+    const d=gas.events[0].description;
+    if(checked){
+      assert.equal(d.split('\n')[0],'（無償対応）');
+      assert.ok(d.split('\n').includes('有償・無償：無償'));
+    }else{
+      assert.ok(d.startsWith('========== 入力エリア ==========\n'));
+      assert.ok(!d.includes('無償')&&!d.includes('有償'));
+    }
+    assert.equal(gas.events[0].summary,'[訪問] テスト 花子（戸畑区）');
+    ui.next.onclick();
+    assert.equal(ui.unpaid.checked,false);
+  });
+}
+
+const areaCases=[
+  ['未選択','','',''],
+  ...areaWards.map(w=>[w,w,'',w]),
+  ['その他','その他','  架空町  ','架空町'],
+  ['その他・空欄','その他','',''],
+  ['その他から切替','門司区','使わない入力','門司区']
+];
+for(const [label,choice,other,expected] of areaCases){
+  test('画面から登録：エリア '+label+' は従来と同じ文字列で送信される',async()=>{
+    const {gas,sent,ui}=await areaForm();
+    if(choice!=='その他'&&other){ui.area.value='その他';ui.area.onchange();}
+    ui.areaOther.value=other;
+    ui.area.value=choice;ui.area.onchange();
+    assert.equal(ui.areaOtherRow.hidden,choice!=='その他');
+    await submit(ui);await submit(ui);
+    assert.equal(gas.events.length,1);
+    assert.ok(sent.some(p=>p.action==='staffCheckSchedule'));
+    assert.ok(sent.some(p=>p.action==='staffRegisterSchedule'));
+    for(const p of sent)assert.equal(p.area,expected);
+    assert.ok(gas.events[0].description.split('\n').includes('支援先エリア：'+expected));
+    assert.equal(gas.events[0].summary,'[訪問] テスト 花子（戸畑区）');
+  });
+}
+
+test('画面：台帳の区を自動選択し、7区以外はその他の自由入力に入れる',async()=>{
+  for(const w of areaWards){
+    const {ui}=await areaForm(w);
+    assert.equal(ui.area.value,w);
+    assert.equal(ui.areaOtherRow.hidden,true);
+  }
+  const {ui,pick,sent}=await areaForm(' 北九州市外の架空町 ');
+  assert.equal(ui.area.value,'その他');
+  assert.equal(ui.areaOther.value,' 北九州市外の架空町 ');
+  assert.equal(ui.areaOtherRow.hidden,false);
+  await submit(ui);
+  assert.equal(sent.at(-1).area,'北九州市外の架空町');
+  await pick('demo2');
+  assert.equal(ui.area.value,'若松区');
+  assert.equal(ui.areaOther.value,'');
+  assert.equal(ui.areaOtherRow.hidden,true);
+  ui.work.value='受診同行';ui.work.onchange();
+  assert.equal(ui.area.value,'若松区');
+  await pick('demo3');
+  assert.equal(ui.area.value,'');
+});
+
+for(const choice of ['', '八幡西区','その他']){
+  test('画面：手で変更したエリアを上書きしない（'+(choice||'未選択')+'）',async()=>{
+    const {ui,pick,gas,sent}=await areaForm();
+    ui.area.value=choice;ui.area.onchange();
+    if(choice==='その他'){ui.areaOther.value='架空市';ui.areaOther.oninput();}
+    await pick('demo2');
+    ui.placeType.value='その他';ui.placeType.onchange();
+    ui.place.value='架空の場所';
+    ui.work.value='訪問';ui.work.onchange();
+    assert.equal(ui.area.value,choice);
+    assert.equal(ui.areaOtherRow.hidden,choice!=='その他');
+    await submit(ui);await submit(ui);
+    assert.equal(gas.events.length,1);
+    assert.equal(sent.at(-1).area,choice==='その他'?'架空市':choice);
+    ui.next.onclick();
+    assert.equal(ui.area.value,'');
+    assert.equal(ui.areaOtherRow.hidden,true);
+    await pick('demo');
+    assert.equal(ui.area.value,'戸畑区');
+  });
+}
+
+test('画面：確認後にエリアを変更すると再確認になる',async()=>{
+  const {gas,sent,ui}=await areaForm();
+  await submit(ui);
+  ui.area.value='その他';ui.area.onchange();
+  ui.areaOther.value='架空市';ui.areaOther.oninput();
+  await submit(ui);
+  assert.equal(gas.events.length,0);
+  assert.equal(sent.filter(p=>p.action==='staffCheckSchedule').length,2);
+  assert.equal(sent.at(-1).area,'架空市');
 });
