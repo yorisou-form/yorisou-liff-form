@@ -1,6 +1,6 @@
 # 職員予定登録の業務管理GAS
 
-V8の既存業務管理プロジェクトへ2本の gs と、共有の [core.js](../../staff-schedule/core.js) を同内容の gs として追加します。既存の doPost で本文の request.action が staff で始まる場合は、通常処理・ログ記録前に `return staffGyomuPost_(e)` へ分岐します。追加コードだけでは既存の入口は変わりません。
+V8の既存業務管理プロジェクトへStaffScheduleGyomu.gs、StaffScheduleSheet.gs の2本 と、共有の [core.js](../../staff-schedule/core.js) を同内容の gs として追加します。既存の doPost で本文の request.action が staff で始まる場合は、通常処理・ログ記録前に `return staffGyomuPost_(e)` へ分岐します。追加コードだけでは既存の入口は変わりません。
 
 - [中継側](../staff-schedule-relay/README.md)と同一環境の STAFF_SCHEDULE_ENV、STAFF_SCHEDULE_RELAY_SECRET を設定し、STAFF_SCHEDULE_ENABLED は切替まで false にします。
 - STAFF_SCHEDULE_SHEET_ID は[管理ブック](../../docs/staff-schedule-sheet-schema.md)の識別子、STAFF_SCHEDULE_PER_MINUTE は職員別の1分間の要求上限（既定30、全操作合算）です。staffRate. で始まる値は自動更新されます。
@@ -25,6 +25,18 @@ V8の既存業務管理プロジェクトへ2本の gs と、共有の [core.js]
 |staffSubmissionStatus / staffCancelSchedule|submissionId で本人の結果を照会・取消。登録後は登録時の識別子を控えておく|
 
 登録状態の復旧方法はシート定義を参照してください。ロックは同じGASプロジェクト内の処理に有効です。取消時は最新の本人・予定ID・受付番号等を照合し、If-Match で更新します。競合時は再取得して最大2回再試行します。手動の【取消】も結果照会時に修復します。
+
+## 通信断後の確認
+
+同じブラウザで本人確認し、「登録結果の確認・取消」から対象の送信識別子を照会します。既存の保存形式もそのまま使えます。照会で登録記録なしが確定すると、その識別子だけがブラウザの未解決一覧から外れます。内容を再確認して確定すると新しい識別子で送信します。通信・認証エラーや不明な応答では同じ内容の再送を引き続き止めます。
+
+先に照会し、登録済みの場合は再送しないでください。「確認して破棄する」は確認ダイアログで承認した場合だけ、そのブラウザの対象の未解決状態を消します。サーバーの記録やカレンダーの予定は残るため、再送すると二重登録のおそれがあります。サーバー側の要確認記録は破棄後も照会できます。
+
+## テスト業務管理GASでの直接テスト
+
+**StaffScheduleDirectTest.gs はテスト専用。本番には入れない。** 直接テスト用の doPost 分岐も本番には入れません。既存の直接テスト環境ではこのファイルを差し替え、staffDirectTestPost_ への分岐は維持します。
+
+Apps Script エディタで引数なしの `staffDirectTestShowExcludedIds` を選んで実行します。スクリプトプロパティ `STAFF_SCHEDULE_ENV` が文字列 `test` と完全一致する場合だけ、既存の読み取り専用関数を呼び、実行ログで分析除外対象を確認できます。それ以外は未設定を含め、公開関数は何も出力せず終了します。
 
 ## 既存処理との接続確認
 

@@ -4,7 +4,12 @@
   const cfg = window.STAFF_SCHEDULE_CONFIG;
   const core = StaffSchedule;
   let storage, recent = [];
-  const pending = new Map();
+  let pending = new Map(), corrupt = false;
+  const tabOnly = new Map();
+  const pendingIds = () => new Set([...pending.values(),...tabOnly.values()]);
+  const validId = id => typeof id === 'string' &&
+    /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id);
+  const storageWarning = '保存データが破損しています。新規登録を停止しました。履歴を照会し、管理者にご連絡ください。';
   let key, client, confirmed, busy;
   const messages = {
     CHANGED:'確認後に内容が変わりました。登録内容をもう一度確認してください。',
@@ -14,7 +19,7 @@
     RATE:'回数制限に達しました。1分後にお試しください。', CLIENT:'台帳から利用者を選び直してください。',
     OVERLAP:'予定が重なっています。日時を変更してください。', PLACE:'場所を入力してください。',
     TIME:'同じ日の開始より後の終了時刻を指定してください。', DETAIL:'業務の必須項目を入力してください。',
-    INVALID:'入力内容をご確認ください。', NOT_FOUND:'登録記録が見つかりません。通信断後は時間をおいて再確認してください。',
+    INVALID:'入力内容をご確認ください。', NOT_FOUND:'登録記録が見つかりません。',
     FORBIDDEN:'本人の予定のみ操作できます。', BUSY:'混み合っています。少し待って再確認してください。',
     ENV:'環境が一致しません。', CONFIG:'設定を管理者にご確認ください。'
   };
@@ -59,6 +64,11 @@
         if (!allowed(cfg.allowedHosts,target[1]) &&
             !(response.redirected && allowed(cfg.allowedRedirectHosts,target[1]))) throw new Error();
         const result = await response.json();
+        if (action === 'staffSubmissionStatus' && result.error === 'NOT_FOUND') {
+          if (Object.keys(result).length !== 1) throw new Error();
+          return result;
+        }
+        if (action === 'staffRegisterSchedule' && 'error' in result && Object.keys(result).length !== 1) throw new Error();
         if (result.error) throw Object.assign(new Error(),{scheduleCode:result.error});
         return result;
       };
@@ -69,21 +79,88 @@
     } finally { if (timer) clearTimeout(timer); }
   }
   function history() {
-    const ids = new Set([...pending.values(),...recent.map(r => r.submissionId)]);
+    const local = pendingIds();
+    const ids = new Set([...local,...recent.map(r => r.submissionId)]);
     $('history').replaceChildren();
     for (const id of ids) {
       const row = recent.find(r => r.submissionId === id);
       const b = document.createElement('button');
       b.className = 'sub';
-      const unresolved = !row || !['REGISTERED','CANCELLED'].includes(row.status);
+      const unresolved = local.has(id) || !row || !['REGISTERED','CANCELLED'].includes(row.status);
       b.textContent = (unresolved ? '要確認　' : '')+(row?.receiptNo || id)+' を照会';
       b.onclick = () => { $('submission').value = id; return status(); };
-      $('history').append(b);
+      if (!local.has(id)) {
+        $('history').append(b);
+        continue;
+      }
+      const group = document.createElement('div');
+      const discard = document.createElement('button');
+      discard.type = 'button';
+      discard.className = 'sub';
+      discard.textContent = '確認して破棄する';
+      discard.onclick = () => {
+        const warning = row?.status === 'REGISTERED' ? '履歴では登録済みです。二重登録を防ぐため再送しないでください。\n' : '';
+        if (busy || !confirm(warning+'送信識別子 '+id+' の未解決状態をこのブラウザから破棄しますか？\n'+
+          'カレンダーやサーバーの予定は削除されません。登録済みの場合、再送すると二重登録のおそれがあります。')) return;
+        return run(async () => {
+          if (!await release(id)) return;
+          notice('このブラウザの未解決状態を破棄しました。再送前に予定をご確認ください。');
+        });
+      };
+      group.append(b);
+      group.append(discard);
+      $('history').append(group);
     }
   }
-  function persist() {
-    try { localStorage.setItem(storage,JSON.stringify([...pending])); } catch (_) { /* session only */ }
-    history();
+  // 同じ本人のタブ間で、再読込から差分の反映までを直列化する。
+  function withPending(change) {
+    const update = () => {
+      let saved;
+      try { saved = localStorage.getItem(storage) ?? '[]'; }
+      catch (_) { /* 読み取れない間の新規送信はこのタブ内で保持する。 */ }
+      if (saved !== undefined) {
+        try {
+          const entries = JSON.parse(saved);
+          if (!Array.isArray(entries) || !entries.every(pair => Array.isArray(pair) && pair.length === 2 &&
+              typeof pair[0] === 'string' && /^[a-f0-9]{64}$/.test(pair[0]) && validId(pair[1]))) throw new Error();
+          const loaded = new Map(entries);
+          if (loaded.size !== entries.length) throw new Error();
+          pending = loaded;
+          corrupt = false;
+        } catch (_) { corrupt = true; }
+      }
+      $('submit').disabled = corrupt;
+      if (corrupt) {
+        $('recovery').open = true;
+        notice(storageWarning);
+        history();
+        return false;
+      }
+      const changed = change?.(saved === undefined ? tabOnly : pending);
+      if (saved !== undefined) {
+        // 復旧時は別タブの同内容の送信を上書きせず、保存できた分だけ移す。
+        const restored = [];
+        for (const [content,id] of tabOnly) {
+          if (pending.has(content)) continue;
+          pending.set(content,id);
+          restored.push(content);
+        }
+        if (changed || restored.length) localStorage.setItem(storage,JSON.stringify([...pending]));
+        for (const content of restored) tabOnly.delete(content);
+      }
+      history();
+      return changed;
+    };
+    const locks = window.navigator?.locks;
+    return locks ? locks.request(storage,update) : update();
+  }
+  function blockPending(contentId) {
+    if (corrupt) return true;
+    if (!pending.has(contentId) && !tabOnly.has(contentId)) return false;
+    $('submission').value = pending.get(contentId) || tabOnly.get(contentId);
+    $('recovery').open = true;
+    notice(unknown);
+    return true;
   }
   async function run(fn) {
     if (busy) return;
@@ -104,7 +181,7 @@
   function refresh() {
     confirmed = null;
     $('submit').textContent = '登録内容を確認';
-    notice('');
+    notice(corrupt ? storageWarning : '');
     const p = inputData();
     $('preview').textContent = [client?.name,p.workType,p.date,p.start+' 〜 '+p.end,p.place].join(' ');
   }
@@ -153,14 +230,51 @@
     $('date').value = new Date(Date.now()+32400000+offset*86400000).toISOString().slice(0,10);
     refresh();
   }
-  function show(result) {
+  function forget(id) {
+    let removed = false;
+    for (const records of [pending,tabOnly]) {
+      for (const [content,value] of records) {
+        if (value === id) removed = records.delete(content);
+      }
+    }
+    return removed;
+  }
+  async function release(id) {
+    const removed = await withPending(() => forget(id));
+    if ($('submission').value.trim() === id) $('submission').value = pendingIds().values().next().value || '';
+    if ($('done').dataset.id === id && $('next').hidden) {
+      $('done').hidden = true;
+      $('editor').hidden = false;
+      refresh();
+    }
+    return removed;
+  }
+  async function show(result, attempt) {
+    if ('error' in result || !validId(result.submissionId) || !validReceipt(result.receiptNo) ||
+        !['REGISTERED','CANCELLED','FAILED','PROCESSING'].includes(result.status)) throw new Error();
     const registered = result.status === 'REGISTERED';
     const cancelled = result.status === 'CANCELLED';
-    if (registered || cancelled) {
-      for (const [content,id] of pending) if (id === result.submissionId) pending.delete(content);
-    }
+    // 同じ内容で既存の未解決送信がある場合だけ、別の識別子が返る。
+    if (attempt && (registered || cancelled) && result.submissionId !== attempt.submissionId) throw new Error();
+    await withPending(() => {
+      if (attempt && result.submissionId !== attempt.submissionId) {
+        for (const records of [pending,tabOnly]) {
+          for (const [content,id] of records) {
+            if (id === result.submissionId && content !== attempt.contentId) throw new Error();
+          }
+        }
+      }
+      if (registered || cancelled) return forget(result.submissionId);
+      if (!attempt) return;
+      for (const records of [pending,tabOnly]) {
+        if (records.get(attempt.contentId) === attempt.submissionId) {
+          records.set(attempt.contentId,result.submissionId);
+          return true;
+        }
+      }
+    });
     recent = [result,...recent.filter(r => r.submissionId !== result.submissionId)];
-    persist();
+    history();
     confirmed = null;
     $('editor').hidden = true;
     $('done').hidden = false;
@@ -174,29 +288,38 @@
     $('extra').parentElement.open = false;
     $('done').dataset.id = result.submissionId;
     $('submission').value = result.submissionId;
-    $('recovery').open = pending.size > 0 || !(registered || cancelled);
-    notice(result.message || '');
+    $('recovery').open = corrupt || pendingIds().size > 0 || !(registered || cancelled);
+    notice(corrupt ? storageWarning : result.message || '');
     window.scrollTo(0,0);
   }
-  const status = () => run(async () => show(await api('staffSubmissionStatus',{submissionId:$('submission').value.trim()})));
+  function validReceipt(value) {
+    const match = typeof value === 'string' && /^STF-(\d{4})(\d{2})(\d{2})-(\d{3,})$/.exec(value);
+    if (!match || !Number.isSafeInteger(Number(match[4])) || Number(match[4]) < 1) return false;
+    const date = match[1]+'-'+match[2]+'-'+match[3];
+    return Number.isFinite(Date.parse(date)) && new Date(date).toISOString().startsWith(date);
+  }
+  const status = () => run(async () => {
+    const submissionId = $('submission').value.trim();
+    const result = await api('staffSubmissionStatus',{submissionId});
+    if (result.error !== 'NOT_FOUND') {
+      if (result.submissionId !== submissionId) throw new Error();
+      return show(result);
+    }
+    if (!await release(submissionId)) return notice(corrupt ? storageWarning : messages.NOT_FOUND);
+    notice(messages.NOT_FOUND+'内容を再確認して登録できます。');
+  });
   $('auth').onclick = () => run(async () => {
     key = $('key').value;
     $('key').value = '';
     const me = await api('staffWhoami');
     storage = 'staffSchedule.'+cfg.env+'.'+me.owner;
     recent = (await api('staffListMySubmissions')).submissions;
-    try {
-      const entries = JSON.parse(localStorage.getItem(storage) || '[]');
-      for (const [content,id] of entries) {
-        if (/^[a-f0-9]{64}$/.test(content) && /^[a-f0-9-]{36}$/.test(id)) pending.set(content,id);
-      }
-    } catch (_) { /* History remains available on the server. */ }
-    history();
+    await withPending();
     $('staff').textContent = me.staffName+' さん';
     $('workspace').hidden = false;
     $('login').hidden = true;
-    $('submission').value = pending.values().next().value || recent[0]?.submissionId || '';
-    $('recovery').open = pending.size > 0 || recent.some(r => ['FAILED','PROCESSING'].includes(r.status));
+    $('submission').value = pendingIds().values().next().value || recent[0]?.submissionId || '';
+    $('recovery').open = corrupt || pendingIds().size > 0 || recent.some(r => ['FAILED','PROCESSING'].includes(r.status));
   });
   $('exit').onclick = () => { key = ''; location.reload(); };
   $('query').oninput = () => {
@@ -225,6 +348,7 @@
   $('schedule').onsubmit = e => {
     e.preventDefault();
     return run(async () => {
+      if (corrupt) return notice(storageWarning);
       const p = core.normalize(inputData(),client);
       const data = core.fingerprintInput(p);
       if (!confirmed || confirmed.data !== data) {
@@ -238,12 +362,8 @@
         }
         if (result.status) return show(result);
         const {summary,contentId,confirmation} = result;
-        if (pending.has(contentId)) {
-          $('submission').value = pending.get(contentId);
-          $('recovery').open = true;
-          notice(unknown);
-          return;
-        }
+        await withPending();
+        if (blockPending(contentId)) return;
         $('preview').textContent = [summary.title,summary.location,
           summary.start.slice(0,16).replace('T',' ')+' 〜 '+summary.end.slice(11,16)+'（日本時間）',
           summary.message].filter(Boolean).join('\n');
@@ -255,18 +375,20 @@
       const {submissionId,contentId,confirmation} = confirmed;
       confirmed = null;
       $('submit').textContent = '登録内容を確認';
-      pending.set(contentId,submissionId);
-      persist();
+      const reserved = await withPending(records => {
+        if (blockPending(contentId)) return false;
+        records.set(contentId,submissionId);
+        return true;
+      });
+      if (!reserved) return;
       $('submission').value = submissionId;
       $('recovery').open = true;
       try {
         const result = await api('staffRegisterSchedule',{...p,submissionId,confirmation});
-        if (result.submissionId !== submissionId && result.submissionId) pending.set(contentId,result.submissionId);
-        show(result);
+        await show(result,{contentId,submissionId});
       } catch (err) {
         if (['CHANGED','OVERLAP','AUTH','BUSY','RATE','CLIENT','STOPPED','INVALID','CONFIG','ENV','FORBIDDEN'].includes(err.scheduleCode)) {
-          pending.delete(contentId);
-          persist();
+          await withPending(() => forget(submissionId));
           refresh();
           if (err.scheduleCode === 'CHANGED') await reloadPlace(p);
         }
