@@ -11,6 +11,8 @@
     /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id);
   const storageWarning = '保存データが破損しています。新規登録を停止しました。履歴を照会し、管理者にご連絡ください。';
   let staffId, staffName, client, confirmed, busy;
+  const wards = ['門司区','小倉北区','小倉南区','若松区','八幡東区','八幡西区','戸畑区'];
+  let areaManual = false;
   const messages = {
     CHANGED:'確認後に内容が変わりました。登録内容をもう一度確認してください。',
     MISMATCH:'受付記録と予定が一致しません。再登録せず管理者にご連絡ください。',
@@ -176,7 +178,7 @@
     document.querySelectorAll('[data-field]').forEach(el => details[el.dataset.field] = el.type === 'checkbox' ? (el.checked ? '無償' : '') : el.value);
     return {clientId:client?.id,workType:$('work').value,date:$('date').value,
       start:$('start').value,end:$('end').value,placeType:$('placeType').value,
-      place:$('place').value,area:$('area').value,details};
+      place:$('place').value,area:areaValue(),details};
   }
   function refresh() {
     confirmed = null;
@@ -185,12 +187,39 @@
     const p = inputData();
     $('preview').textContent = [client?.name,p.workType,p.date,p.start+' 〜 '+p.end,p.place].join(' ');
   }
+  function areaValue() {
+    const selected = $('area').value;
+    return selected === 'その他' ? $('areaOther').value : selected;
+  }
+  function setArea(value) {
+    const v = typeof value === 'string' ? value : '';
+    const trimmed = v.trim();
+    if (!trimmed) {
+      $('area').value = '';
+      $('areaOther').value = '';
+    } else if (wards.includes(trimmed)) {
+      $('area').value = trimmed;
+      $('areaOther').value = '';
+    } else {
+      $('area').value = 'その他';
+      $('areaOther').value = v;
+    }
+    $('areaOtherRow').hidden = $('area').value !== 'その他';
+  }
+  function manualArea() {
+    areaManual = true;
+    $('areaOtherRow').hidden = $('area').value !== 'その他';
+    refresh();
+  }
+  $('area').onchange = manualArea;
+  $('area').oninput = manualArea;
+  $('areaOther').oninput = manualArea;
   function place() {
     const type = $('placeType').value;
     const value = core.directoryPlace(type,client);
     $('place').value = value || '';
     $('place').readOnly = !!value;
-    $('area').value = type === '自宅' ? client?.area || '' : '';
+    if (!areaManual) setArea(client?.area || '');
     refresh();
   }
   async function reloadPlace(p) {
@@ -210,7 +239,7 @@
     const [minutes,main,extra] = core.types[$('work').value] || ['',[],[]];
     $('duration').value = minutes;
     $('placeType').value = $('work').value === '訪問' ? '自宅' : 'その他';
-    for (const [id,labels] of [['fields',main],['extra',[...extra,...core.optional]]]) {
+    for (const [id,labels] of [['fields',main],['extra',[...extra,...core.optional.filter(name => name !== '有償・無償')]]]) {
       $(id).replaceChildren();
       for (const name of labels) {
         const label = document.createElement('label'), input = document.createElement('input');
@@ -224,6 +253,8 @@
         $(id).append(label);
       }
     }
+    // 業務を選び直したときは、これまでどおり無償のチェックを外す。
+    $('unpaid').checked = false;
     duration();
     place();
   }
@@ -515,6 +546,9 @@
   $('next').onclick = () => {
     const day = $('date').value;
     $('schedule').reset();
+    areaManual = false;
+    $('unpaid').checked = false;
+    setArea('');
     $('date').value = day;
     $('query').value = '';
     $('query').oninput();
