@@ -1,0 +1,248 @@
+--- a/Code.js
++++ b/Code.js
+@@ -723,4 +723,5 @@
+  */
+ function writeSummaryFormulas_(sh) {
++  var excluded = staffJobContext_(true).excluded;
+   var L = "'" + APP.SHEET.LOG + "'!";
+   var S = "'" + APP.SHEET.STAFF + "'!";
+@@ -761,5 +762,5 @@
+ 
+   /* 4行目以降 */
+-  sh.getRange('A' + first).setFormula('=IFERROR(FILTER(' + S + 'A2:A,' + S + 'E2:E=TRUE,' + S + 'A2:A<>""),"")');
++  sh.getRange('A' + first).setFormula(staffSummaryFormula_(S, excluded));
+   var formulas = [];
+   for (var r = first; r <= lastRow; r++) {
+@@ -803,4 +804,8 @@
+   ym = parseYm_(ym);
+   if (!ym) throw new Error('対象年月は YYYY-MM 形式で指定してください');
++  var props = PropertiesService.getScriptProperties();
++  var key = staffAggregationKey_(ym);
++  props.setProperty(key, JSON.stringify({status:'RUNNING'}));
++  var job = staffJobContext_(true);
+   var range = monthRange_(ym);
+   var staff = loadStaff_().filter(function (s) { return s.aggregate && s.calendarId; });
+@@ -813,8 +818,17 @@
+   var errors = [];
+   var unknownTags = {};
++  var version = staffAnalyticsVersion_(job, staff);
++  var included = staffAnalyticsNames_(staff, job.excluded);
++  var calendars = [];
+   staff.forEach(function (s) {
++    if (!included.has(s.name)) {
++      done[s.name] = true;
++      return;
++    }
+     var events;
+     try {
+-      events = listCalendarEvents_(s.calendarId, range.start, range.end);
++      var calendar = staffMonthlyCalendar_(job, s, range);
++      events = calendar.events;
++      calendars.push(calendar.digest);
+     } catch (err) {
+       errors.push(s.name + '：' + err.message);
+@@ -824,5 +838,5 @@
+     events.forEach(function (raw) {
+       var e = normalizeEvent_(raw, tagIndex);
+-      if (!e) return;
++      if (!e || !staffClientHintMatches_(e)) return;
+       if (e.transparent && e.category === APP.CATEGORY.UNKNOWN) return; // 「空き時間」表示のメモ的な予定は除外
+       if (e.start < range.start || e.start >= range.end) return; // 月をまたぐ予定は開始日の月に計上
+@@ -847,7 +861,18 @@
+ 
+   writeLogRows_(ym, rows, done);
++  getSheet_(APP.SHEET.SUMMARY).getRange('A' + APP.SUMMARY_FIRST_ROW)
++    .setFormula(staffSummaryFormula_("'" + APP.SHEET.STAFF + "'!", job.excluded));
++  SpreadsheetApp.flush();
++  if (errors.length) {
++    props.setProperty(key, JSON.stringify({status:'PARTIAL'}));
++  } else {
++    var logs = rows.map(staffLogRow_);
++    staffCheckLog_(job, staff, logs);
++    props.setProperty(key, JSON.stringify({completedAt:Date.now(), version:version, log:staffLogDigest_(logs),
++      calendar:staffDigest_(JSON.stringify(calendars))}));
++  }
+   var result = {
+     ym: ym,
+-    staff: Object.keys(done).length,
++    staff: calendars.length,
+     events: rows.length,
+     unknownTags: unknownTags,
+@@ -1135,4 +1160,6 @@
+     return jsonOut_({ ok: false, error: 'invalid_json' });
+   }
++  var staffResponse = staffGyomuTryDispatch_(e, body);
++  if (staffResponse !== null) return staffResponse;
+   if (!verifyApiKey_(body.apiKey)) return jsonOut_({ ok: false, error: 'unauthorized' });
+   try {
+--- a/AutoFill.js
++++ b/AutoFill.js
+@@ -166,4 +166,5 @@
+     }
+   };
++  var job = staffJobContext_(false);
+   ctx.stat.dryRun = ctx.dryRun;
+   var props = PropertiesService.getScriptProperties();
+@@ -198,4 +199,5 @@
+       }
+       var raw = events[j];
++      if (!staffShouldAutoFillEvent_(job.book, job.env, s.staffId, raw, job.lookup)) continue;
+       if (seen[raw.id]) continue;
+       seen[raw.id] = true;
+@@ -235,4 +237,5 @@
+   var e = normalizeEvent_(raw, ctx.tagIndex);
+   if (!e || !e.hasClient || e.end <= ctx.now) return 'skip';
++  if (!staffClientHintMatches_(e)) return 'skip';
+   var name = extractClientName_(e.content);
+   if (!name) return 'skip';
+@@ -254,4 +257,6 @@
+   }, ctx.cache);
+ 
++  if (ext.yoSource === 'staff-schedule-form' &&
++      (res.status !== 'ok' || String(res.client.id) !== ext.yoCid)) return 'skip';
+   var newExt = { yoVer: AF_FORMAT_VERSION_, yoIn: inHash };
+   var auto;
+@@ -269,5 +274,13 @@
+   } else {
+     var c = res.client;
+-    var judged = judgeForEvent_(e, c, ext, ctx);
++    var judged = judgeForEvent_(e, c, ext, ctx, function () {
++      var latest = Calendar.Events.get(staff.calendarId, raw.id);
++      var job = staffJobContext_(false);
++      if (!latest || latest.id !== raw.id || latest.etag !== raw.etag ||
++          !staffShouldAutoFillEvent_(job.book, job.env, staff.staffId, latest, job.lookup)) {
++        throw new Error('予定を照合できません');
++      }
++    });
++    if (judged === 'skip') return 'skip';
+     if (judged === 'deferred') {
+       stat.deferred++;
+@@ -336,5 +349,5 @@
+  *   deferred：この実行の Gemini 上限に達したので次回へ
+  */
+-function judgeForEvent_(e, c, ext, ctx) {
++function judgeForEvent_(e, c, ext, ctx, beforeAttempt) {
+   var available = {};
+   AF_FIELDS_.forEach(function (k) { available[k] = !!String(c[k] || '').trim(); });
+@@ -372,8 +385,22 @@
+   if (ctx.gemini.calls >= ctx.gemini.max) return 'deferred';
+ 
+-  ctx.gemini.calls++;
+-  ctx.stat.gemini++;
++  var checking = false;
++  var counted = false;
+   var out;
+   try {
+-    out = callGemini_(ctx.gemini.apiKey, ctx.gemini.model, AUTOFILL_SYSTEM_PROMPT_, prompt.text, AUTOFILL_SCHEMA_);
++    try {
++      out = callGemini_(ctx.gemini.apiKey, ctx.gemini.model, AUTOFILL_SYSTEM_PROMPT_, prompt.text, AUTOFILL_SCHEMA_, function () {
++        checking = true;
++        beforeAttempt();
++        checking = false;
++        if (!counted) {
++          ctx.gemini.calls++;
++          ctx.stat.gemini++;
++          counted = true;
++        }
++      });
++    } catch (err) {
++      if (checking) return 'skip';
++      throw err;
++    }
+   } catch (err) {
+--- a/DataRepository.js
++++ b/DataRepository.js
+@@ -65,5 +65,5 @@
+  * ==================================================================== */
+ 
+-function httpJson_(method, url, headers, body) {
++function httpJson_(method, url, headers, body, beforeAttempt) {
+   var opts = {
+     method: String(method).toLowerCase(),
+@@ -78,4 +78,5 @@
+   var lastStatus = '';
+   for (var attempt = 0; attempt < 4; attempt++) {
++    if (beforeAttempt) beforeAttempt();
+     var res = UrlFetchApp.fetch(url, opts);
+     var code = res.getResponseCode();
+@@ -483,4 +484,5 @@
+  */
+ function writeBackSupportRecords(fromDate, toDate) {
++  var job = staffJobContext_(false);
+   var repo = getRepository_();
+   var tagIndex = loadTagIndex_();
+@@ -501,4 +503,7 @@
+     }
+     events.forEach(function (raw) {
++      if (raw.status === 'cancelled') {
++        if (job.lookup(raw) || staffHasFormMarker_(raw)) return;
++      } else if (!staffShouldWritebackEvent_(job.book, job.env, s.staffId, raw, job.lookup)) return;
+       if (seen[raw.id]) return;
+       seen[raw.id] = true;
+@@ -508,5 +513,5 @@
+       }
+       var e = normalizeEvent_(raw, tagIndex);
+-      if (!e || !e.hasClient) return;
++      if (!e || !e.hasClient || !staffClientHintMatches_(e)) return;
+       /* 利用者ID：タイトルの #番号・入力エリア → 自動記載で特定したID（yoCid）→ 旧形式の【利用者情報】 */
+       var infoId = (/利用者ID[：:]\s*([0-9A-Za-z_\-]+)/.exec(getSectionBody_(e.autoArea, '利用者情報') || '') || [])[1] || '';
+--- a/GeminiEvaluator.js
++++ b/GeminiEvaluator.js
+@@ -61,7 +61,8 @@
+   var startedAt = Date.now();
+ 
+-  var metrics = readSummaryForMonth_(ym);
++  var inputs = staffEvaluationInputs_(ym);
++  var metrics = readSummaryForMonth_(ym).filter(function (m) { return inputs.names.has(m.name); });
+   if (!metrics.length) throw new Error(ym + ' の月次集計がありません。先に「' + ym + '」を集計してください');
+-  var logRows = readLogForMonth_(ym);
++  var logRows = inputs.logRows;
+   var team = teamStats_(metrics);
+   var existing = readEvalIndex_(ym);
+@@ -84,11 +85,17 @@
+       continue;
+     }
++    var checking = false;
+     try {
+       var staffRows = logRows.filter(function (r) { return r.staff === m.name; });
+       var prompt = buildEvaluationPrompt_(ym, m, team, staffRows);
+-      var out = callGemini_(apiKey, model, EVAL_SYSTEM_PROMPT_, prompt, EVAL_SCHEMA_);
++      var out = callGemini_(apiKey, model, EVAL_SYSTEM_PROMPT_, prompt, EVAL_SCHEMA_, function () {
++        checking = true;
++        staffEvaluationInputs_(ym, inputs.state, m.name);
++        checking = false;
++      });
+       writeEvalRow_(ym, m, out, model, 'OK');
+       res.done++;
+     } catch (err) {
++      if (checking) throw err; // 照合失敗は個人別エラーにせず評価全体を停止
+       writeEvalRow_(ym, m, { error: err.message }, model, 'ERROR');
+       res.failed++;
+@@ -168,10 +175,13 @@
+   return sh.getRange(2, 1, last - 1, LOG_HEADERS_.length).getDisplayValues()
+     .filter(function (r) { return r[0] === ym; })
+-    .map(function (r) {
+-      return {
+-        date: r[2], start: r[3], end: r[4], minutes: num_(r[5]), staff: r[6], employment: r[7],
+-        tag: r[8], category: r[9], content: r[10], location: r[11], record: r[12]
+-      };
+-    });
++    .map(staffLogRow_);
++}
++
++function staffLogRow_(row) {
++  var r = row.map(function (v) { return v == null ? '' : String(v); });
++  return {
++    eventId: r[1], date: r[2], start: r[3], end: r[4], minutes: num_(r[5]), staff: r[6], employment: r[7],
++    tag: r[8], category: r[9], content: r[10], location: r[11], record: r[12]
++  };
+ }
+ 
+@@ -380,5 +390,6 @@
+     }
+   };
+-  var res = httpJson_('post', url, { 'x-goog-api-key': apiKey }, body);
++  var beforeAttempt = arguments[5];
++  var res = httpJson_('post', url, { 'x-goog-api-key': apiKey }, body, beforeAttempt);
+   var cand = res && res.candidates && res.candidates[0];
+   if (!cand || !cand.content || !cand.content.parts) {

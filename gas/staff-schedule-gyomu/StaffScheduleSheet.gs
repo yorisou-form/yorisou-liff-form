@@ -73,20 +73,35 @@ function staffExcludedIds_(book, env) {
   const raw = PropertiesService.getScriptProperties().getProperty('STAFF_SCHEDULE_ANALYTICS_EXCLUDED');
   const ids = JSON.parse(raw || '[]');
   StaffSchedule.requireValue(Array.isArray(ids) && ids.every(id => typeof id === 'string'), 'CONFIG');
-  const excluded = new Set(ids);
+  const excluded = new Set(ids.filter(Boolean));
   for (const row of staffTable_(book,'分析除外設定',env).rows) {
-    if (row.analyticsExcluded !== 'FALSE') excluded.add(row.staffId);
+    if (row.staffId && row.analyticsExcluded !== 'FALSE') excluded.add(row.staffId);
   }
   return excluded;
 }
 
+// yoCid と通常の yoReq は支援依頼でも使う。職員用の識別子だけが残った予定は拒否。
+function staffHasFormMarker_(event) {
+  const meta = event.extendedProperties?.private || {};
+  return meta.source === 'staff-schedule-form' || meta.yoSource === 'staff-schedule-form' ||
+    'yoStaffId' in meta || 'staffId' in meta || 'submissionId' in meta || meta.yoStatus === 'REGISTERED' ||
+    /^STF-/.test(meta.yoReq) || /^STF-/.test(meta.receiptNo) ||
+    /(?:^|\n)受付[：:]\s*STF-/.test(event.description);
+}
+
 function staffActiveEvent_(env, staffId, event, row) {
   const meta = event.extendedProperties?.private || {};
-  if (!staffId || event.status === 'cancelled' || /^【取消】/.test(event.summary) ||
+  if (event.status === 'cancelled' || /^【取消】/.test(event.summary) ||
       meta.yoStatus === 'CANCELLED' || (row && row.status !== 'REGISTERED')) return false;
-  if (!row) return meta.source !== 'staff-schedule-form' && meta.yoSource !== 'staff-schedule-form';
+  if (!row) return !staffHasFormMarker_(event);
+  if (typeof staffId !== 'string' || !staffId.trim()) return false;
   if (meta.source !== 'staff-schedule-form' || meta.yoSource !== meta.source ||
       meta.yoStaffId !== staffId || meta.yoStatus !== 'REGISTERED') return false;
+  const input = typeof splitDescription_ === 'function' ? splitDescription_(event.description).input
+    : String(event.description || '').split(/={2,}\s*自動記載エリア/)[0];
+  if (!staffClientHintMatches_({summary:event.summary, input, ext:meta})) return false;
+  if (input.split('\n').some(line => /^受付[：:]/.test(line) &&
+      line.slice(3).trim() !== row.receiptNo)) return false;
   return !!(row.staffId === staffId && row.submissionId && row.submissionId === meta.submissionId &&
     typeof row.clientId === 'string' && row.clientId.trim() &&
     row.clientId === meta.clientId && meta.clientId === meta.yoCid &&
@@ -99,13 +114,13 @@ function staffIncludeInAnalytics_(book, env, staffId, event, row, excluded) {
 }
 
 // Build once per batch. Empty keys never match, ambiguous matches fail closed.
-function staffEventRows_(book, env) {
+function staffEventRows_(book, env, rows = staffTable_(book,'登録管理',env).rows) {
   const bySubmission = new Map(), byEvent = new Map(), byReceipt = new Map();
   const ambiguous = {};
   function index(map, key, row) {
     if (key) map.set(key, map.has(key) ? ambiguous : row);
   }
-  for (const row of staffTable_(book,'登録管理',env).rows) {
+  for (const row of rows) {
     index(bySubmission,row.submissionId,row);
     index(byEvent,row.eventId,row);
     index(byReceipt,row.receiptNo,row);
@@ -118,8 +133,8 @@ function staffEventRows_(book, env) {
   };
 }
 
-function staffFilterAnalyticsEvents_(book, env, staffId, events) {
-  const lookup = staffEventRows_(book,env), excluded = staffExcludedIds_(book,env);
+function staffFilterAnalyticsEvents_(book, env, staffId, events,
+    lookup = staffEventRows_(book,env), excluded = staffExcludedIds_(book,env)) {
   return events.filter(e => staffIncludeInAnalytics_(book,env,staffId,e,lookup(e),excluded));
 }
 
@@ -129,4 +144,15 @@ function staffShouldAutoFillEvent_(book, env, staffId, event, lookup = staffEven
 
 function staffShouldWritebackEvent_(book, env, staffId, event, lookup) {
   return staffShouldAutoFillEvent_(book,env,staffId,event,lookup);
+}
+
+// タイトル優先で片方の改ざんを見落とさないよう、入力欄の重複も含めて個別に照合する。
+function staffClientHintMatches_(e) {
+  if (e.ext.yoSource !== 'staff-schedule-form') return true;
+  const title = /[#＃]\s*([0-9A-Za-z_-]+)\s*$/.exec(e.summary || '');
+  if (title && title[1] !== e.ext.yoCid) return false;
+  return String(e.input || '').split('\n').every(line => {
+    const hint = /^\s*利用者ID[：:]\s*(.*?)\s*$/.exec(line);
+    return !hint || hint[1] === e.ext.yoCid;
+  });
 }

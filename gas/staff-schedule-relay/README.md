@@ -1,6 +1,6 @@
 # 職員予定登録の中継GAS
 
-既存プロジェクトに追加する2ファイルです。既存の入口は変更していません。組み込み時は既存 doPost の本文ログや通常受付より前で、JSON本文の action が staff で始まるリクエストを `return staffRelayPost_(e)` に振り分けます。GETには追加しません。未対応操作は通常受付へ流しません。
+既存の中継プロジェクトには StaffScheduleConfig.gs と StaffScheduleRelay.gs を追加し、[Code.gs](../partner-relay/Code.gs) の doPost 先頭の1行を同じ版で反映します。補助関数がない状態で入口だけを更新しないでください。JSONオブジェクトの最上位 action が文字列 staff で始まる場合だけ専用処理に入ります。未対応の職員操作も通常受付には流しません。GETと通常受付には変更がありません。
 
 ## 環境別設定
 
@@ -14,7 +14,7 @@
 
 ## ブラウザ側の環境別設定
 
-config.js の読込後、app.js の実行前に `window.STAFF_SCHEDULE_CONFIG` に環境別の `env`、`endpoint`（中継先）、以下の設定を注入します。ローカルでは配信時に config.local.js を連結できます。公開ファイルには認証値を入れません。
+[config.js](../../staff-schedule/config.js) の test と prod に環境別の endpoint（中継先）と許可ホストを設定します。配信時に config.js の実行前に `window.STAFF_SCHEDULE_ENV` を `'test'` または `'prod'` に設定します。既定は test です。両方の送信先は初期状態で空欄です。未設定の送信先・不明な環境では CONFIG で停止します。環境を明示した場合は既存の設定を引き継ぎません。環境指定がない場合のみ、従来の事前注入済み `window.STAFF_SCHEDULE_CONFIG` を優先します。公開ファイルには認証値を入れません。
 
 - `allowedHosts` は初回 POST を許可するホスト名の配列です。信頼できる中継先1点（例 `['relay.example.invalid']`）に絞ります。HTTPS かつ完全一致の場合のみ送信します。
 - `allowedRedirectHosts` はリダイレクト後の最終応答に限って追加で許可するホスト名の配列です（例 `['result.example.invalid']`）。最終応答は HTTPS かついずれかの配列に完全一致する場合のみ読み取ります。

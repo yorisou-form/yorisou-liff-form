@@ -150,13 +150,13 @@ test('分析除外は登録権限に影響しない',()=>{
   assert.equal(include('CANCELLED'),false);
 });
 test('公開ファイルに接続先・認証値・実名などを直書きしない',()=>{
-  for(const dir of ['staff-schedule','gas/staff-schedule-relay','gas/staff-schedule-gyomu','tests/staff-schedule']){
+  for(const dir of ['staff-schedule','gas/staff-schedule-relay','gas/staff-schedule-gyomu','gas/staff-schedule-gyomu-test','tests/staff-schedule']){
     for(const file of fs.readdirSync(dir).filter(f=>!f.includes('.local.'))){
       const src=fs.readFileSync(dir+'/'+file,'utf8');
       assert.doesNotMatch(src,/https?:\/\/(?!example\.invalid)|@(?:group\.calendar\.|gmail\.)|AIza[\w-]{30}|[a-f0-9]{64}|(?:key|secret|token|calendarId)\s*[:=]\s*['"][^'"]{8,}/i);
       assert.doesNotMatch(src,/(?:staffName|職員名)\s*[:=：]\s*['"]?(?!職員[A-Z])[一-龥]{2,}/);
       // テスト専用の分析除外確認で元から使う固定の出力文だけを1回許可する。
-      const checked=dir==='gas/staff-schedule-gyomu' && file==='StaffScheduleDirectTest.gs'
+      const checked=dir==='gas/staff-schedule-gyomu-test' && file==='StaffScheduleDirectTest.gs'
         ? src.replace(/^  console\.log\('分析除外の職員ID: ' \+ JSON\.stringify\(ids\)\);$/m,'') : src;
       assert.doesNotMatch(checked,/console\.|Logger\./);
     }

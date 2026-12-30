@@ -1,3 +1,10 @@
+function staffGyomuTryDispatch_(e, body) {
+  const request = body && typeof body === 'object' && !Array.isArray(body) && body.request;
+  if (!request || typeof request !== 'object' || Array.isArray(request) ||
+      typeof request.action !== 'string' || !request.action.startsWith('staff')) return null;
+  return staffGyomuPost_(e);
+}
+
 function staffGyomuPost_(e) {
   let result;
   try {
@@ -142,7 +149,7 @@ function staffOverlap_(calendarId, draft) {
   const timeMin = draft.start.dateTime, timeMax = draft.end.dateTime;
   const instant = t => Date.parse(t.dateTime || t.date+'T00:00:00+09:00');
   const keywords = (PropertiesService.getScriptProperties().getProperty('STAFF_ABSENCE_KEYWORDS') ||
-    '不在|ブロック|休み|有給|休暇|公休|年休|休業|欠勤|代休|特休|振休|産休|育休|介護休|慶弔')
+    '不在|ブロック|休み|有給|休暇|公休|年休|休業|欠勤|代休|特休|振休|産休|育休|介護休|慶弔|有休|出張|研修|夏休|冬休')
     .split('|').map(s => s.trim()).filter(Boolean);
   StaffSchedule.requireValue(keywords.length,'CONFIG');
   let pageToken;

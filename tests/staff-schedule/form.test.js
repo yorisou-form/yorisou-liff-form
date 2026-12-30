@@ -694,3 +694,12 @@ test('内容確認後に保存データが破損した場合も確定登録せ�
   assert.equal(gas.events.length,0);
   assert.deepEqual(Object.values(storage),['{']);
 });
+
+test('prod 未設定・未知の環境はテスト接続先を継承せず CONFIG で停止',()=>{
+  for(const env of ['prod','unknown','constructor']){
+    const ui=openForm(setup(),{}, {globals:{window:{STAFF_SCHEDULE_ENV:env,
+      STAFF_SCHEDULE_CONFIG:{env:'test',endpoint:'https://example.invalid',allowedHosts:['example.invalid']}}}});
+    assert.equal(ui.controls.disabled,true);
+    assert.match(ui.notice.textContent,/設定を管理者/);
+  }
+});

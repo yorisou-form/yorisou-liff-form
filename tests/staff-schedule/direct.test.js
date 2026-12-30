@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const source=fs.readFileSync('gas/staff-schedule-gyomu/StaffScheduleDirectTest.gs','utf8');
+const source=fs.readFileSync('gas/staff-schedule-gyomu-test/StaffScheduleDirectTest.gs','utf8');
 for(const env of ['test','prod',null,undefined,'','TEST','test ',['test'],true]) {
   test('NG2 分析除外の公開関数 '+typeof env+' '+String(env),()=>{
     let calls=0,logs=0;

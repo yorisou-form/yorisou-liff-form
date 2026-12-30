@@ -1,3 +1,12 @@
+function staffRelayIsStaffPost_(e) {
+  const raw = e && e.postData && e.postData.contents;
+  if (typeof raw !== 'string') return false;
+  let body;
+  try { body = JSON.parse(raw); } catch (_) { return false; }
+  return !!body && typeof body === 'object' && !Array.isArray(body) &&
+    typeof body.action === 'string' && body.action.startsWith('staff');
+}
+
 function staffRelayRequest_(body) {
   const c = staffRelayConfig_();
   if (!c.enabled) return {error:'STOPPED'};
