@@ -10,7 +10,8 @@ test('無償：チェックなしは説明欄に何も足さない。タイト�
   assert.equal(call(undefined, {}).status, 'REGISTERED');
   const e = events[0];
   assert.equal(e.summary, '[訪問] 利用者A（架空区）');
-  assert.ok(e.description.startsWith('========== 入力エリア ==========\n'));
+  assert.ok(e.description.startsWith('========== 支援記録エリア ==========\n'));
+  assert.ok(e.description.indexOf('========== 支援記録エリア ==========') < e.description.indexOf('========== 入力エリア =========='));
   assert.ok(!e.description.includes('無償'));
   assert.ok(!e.description.includes('有償'));
 });
@@ -22,7 +23,9 @@ test('無償：チェックありは説明欄の先頭行に（無償対応）�
   assert.equal(e.summary, '[訪問] 利用者A（架空区）');
   const lines = e.description.split('\n');
   assert.equal(lines[0], '（無償対応）');
-  assert.equal(lines[1], '========== 入力エリア ==========');
+  assert.equal(lines[1], '========== 支援記録エリア ==========');
+  assert.equal(lines[2], '');
+  assert.equal(lines[3], '========== 入力エリア ==========');
   assert.ok(lines.includes('有償・無償：無償'));
 });
 

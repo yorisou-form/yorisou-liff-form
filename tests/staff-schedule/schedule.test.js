@@ -23,7 +23,8 @@ test('台帳の住所・確定タイトル・3段説明・非公開情報',()=>{
   const e=events[0], m=e.extendedProperties.private;
   assert.equal(e.summary,'[訪問] 利用者A（架空区）');
   assert.equal(e.location,'架空住所');
-  assert.match(e.description,/入力エリア.*利用者ID：demo.*受付：STF-.*自動記載エリア.*支援記録エリア/s);
+  assert.match(e.description,/^========== 支援記録エリア ==========\n\n========== 入力エリア ==========.*利用者ID：demo.*受付：STF-.*自動記載エリア/s);
+  assert.equal(e.description.split('========== 支援記録エリア ==========').length, 2);
   assert.deepEqual([m.source,m.submissionId,m.staffId,m.clientId,m.workType,m.provisional,m.force],
     ['staff-schedule-form',base.submissionId,'s0','demo','訪問','false','false']);
   assert.equal(alerts.length,0);
