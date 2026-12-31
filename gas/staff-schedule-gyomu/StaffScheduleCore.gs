@@ -77,6 +77,7 @@ var StaffSchedule = (() => {
     const route = stops.map(k => fields[k]).filter(Boolean);
     const description = [
       ...(fields['有償・無償'] === '無償' ? ['（無償対応）'] : []),
+      '========== 支援記録エリア ==========', '',
       '========== 入力エリア ==========',
       '依頼元：よりそう職員（'+clean(staff.staffName)+'様）',
       '利用者ID：'+clean(client.id), '用件：'+workType,
@@ -84,8 +85,7 @@ var StaffSchedule = (() => {
       '場所：'+location, '支援先エリア：'+destination,
       ...Object.keys(fields).filter(k => k !== '申し送り').map(k => k+'：'+fields[k]),
       '申し送り：', fields.申し送り || '', '受付：'+receiptNo, '',
-      '========== 自動記載エリア（編集しないでください） ==========', '',
-      '========== 支援記録エリア ==========', ''
+      '========== 自動記載エリア（編集しないでください） ==========', ''
     ].join('\n');
     requireValue(description.length <= 7000);
     return {

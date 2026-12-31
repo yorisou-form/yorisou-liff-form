@@ -1,0 +1,68 @@
+--- /workspace/staff-schedule-prod-backup/2026-12-31/fast-lists-before/gyomu/Code.js	2026-12-31 07:53:34.000000000 +0900
++++ /workspace/staff-schedule-desc/gas-patched/Code.js	2026-12-31 09:11:41.281972986 +0900
+@@ -511,24 +511,29 @@
+   var lines = text.split('\n');
+   var segs = { pre: [], input: [], auto: [], record: [] };
+   var seen = {};
++  var markerOrder_ = [];
+   var cur = 'pre';
+   lines.forEach(function (line) {
+     var t = markerType_(line);
+     if (t) {
+       cur = t;
+       seen[t] = true;
++      if (markerOrder_.indexOf(t) < 0) markerOrder_.push(t);
+       return;
+     }
+     segs[cur].push(line);
+   });
+ 
+-  var out = { text: text, format: 'none', input: '', autoArea: '', record: '', recordRaw: '', hasSeparator: false };
++  var out = { text: text, format: 'none', input: '', autoArea: '', record: '', recordRaw: '', hasSeparator: false, recordFirst: false, leadingUnpaid: false };
+   if (seen.input || seen.record) {
+     out.format = 'v2';
+     out.input = segs.pre.concat(segs.input).join('\n').trim();
+     out.autoArea = segs.auto.join('\n').trim();
+     out.record = cleanRecordLines_(segs.record);
+     out.recordRaw = segs.record.filter(function (l) { return !PLACEHOLDER_RE_.test(l); }).join('\n').replace(/^\s*\n+|\s+$/g, '');
++    // 職員予定フォームの新しい並び：支援記録エリアが入力エリアより前にある。
++    out.recordFirst = markerOrder_[0] === 'record' && markerOrder_.indexOf('input') > 0;
++    out.leadingUnpaid = out.recordFirst && segs.pre.join('\n').trim() === '（無償対応）';
+   } else if (seen.auto) {
+     out.format = 'legacy';
+     out.autoArea = segs.auto.join('\n').trim();
+@@ -561,6 +566,25 @@
+   var input = String(parts.input || '').trim();
+   var auto = String(parts.auto || '').trim();
+   var record = String(parts.record || '').replace(/^\s*\n+|\s+$/g, '');
++  if (parts.recordFirst) {
++    var lead = '';
++    if (parts.leadingUnpaid) {
++      var inputLines = input.split('\n');
++      if ((inputLines[0] || '').trim() === '（無償対応）') {
++        lead = '（無償対応）';
++        input = inputLines.slice(1).join('\n').trim();
++      }
++    }
++    var top = [];
++    if (lead) top.push(lead);
++    top.push(APP.RECORD_SEPARATOR);
++    top.push(record || APP.RECORD_PLACEHOLDER);
++    top.push(APP.INPUT_SEPARATOR);
++    if (input) top.push(input);
++    top.push(APP.SEPARATOR);
++    if (auto) top.push(auto);
++    return top.join('\n');
++  }
+   var out = [APP.INPUT_SEPARATOR];
+   if (input) out.push(input);
+   out.push(APP.SEPARATOR);
+@@ -600,6 +624,8 @@
+     autoArea: desc.autoArea,
+     record: desc.record,
+     recordRaw: desc.recordRaw,
++    recordFirst: !!desc.recordFirst,
++    leadingUnpaid: !!desc.leadingUnpaid,
+     descFormat: desc.format,
+     hasSeparator: desc.hasSeparator,
+     etag: String(ev.etag || ''),

@@ -811,7 +811,7 @@ for(const checked of [false,true]){
       assert.equal(d.split('\n')[0],'（無償対応）');
       assert.ok(d.split('\n').includes('有償・無償：無償'));
     }else{
-      assert.ok(d.startsWith('========== 入力エリア ==========\n'));
+      assert.ok(d.startsWith('========== 支援記録エリア ==========\n'));
       assert.ok(!d.includes('無償')&&!d.includes('有償'));
     }
     assert.equal(gas.events[0].summary,'[訪問] テスト 花子（戸畑区）');

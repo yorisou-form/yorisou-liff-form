@@ -1,0 +1,11 @@
+--- /workspace/staff-schedule-prod-backup/2026-12-31/fast-lists-before/gyomu/AutoFill.js	2026-12-31 07:53:34.000000000 +0900
++++ /workspace/staff-schedule-desc/gas-patched/AutoFill.js	2026-12-31 09:11:41.281972986 +0900
+@@ -303,7 +303,7 @@
+   AF_EXT_KEYS_.forEach(function (k) { if (newExt[k] == null) newExt[k] = ''; });
+ 
+   var stamp = '（自動記載 ' + fmt_(ctx.now, 'yyyy-MM-dd HH:mm') + '）';
+-  var newDesc = composeDescription_({ input: e.input, auto: auto + '\n' + stamp, record: e.recordRaw });
++  var newDesc = composeDescription_({ input: e.input, auto: auto + '\n' + stamp, record: e.recordRaw, recordFirst: e.recordFirst, leadingUnpaid: e.leadingUnpaid });
+   var current = htmlToText_(raw.description);
+   var descChanged = normalizeForCompare_(newDesc) !== normalizeForCompare_(current);
+   var extChanged = AF_EXT_KEYS_.some(function (k) { return String(ext[k] == null ? '' : ext[k]) !== newExt[k]; });
